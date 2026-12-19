@@ -8,7 +8,7 @@ This guide covers every step to get **Glance** running smoothly on macOS 14+ wit
 
 ![macOS Install Guide](images/guide-4-macos-install.png)
 
-1. Download **`Glance-v1.0.0-macOS-universal.dmg`** from the GitHub Releases page.
+1. Download **`Glance-v1.0.1-macOS-universal.dmg`** from the GitHub Releases page.
 2. Open the `.dmg` file and drag **`Glance.app`** into **`Applications`**.
 3. Eject the disk image and open **Glance** from Applications or Spotlight.
 

@@ -243,6 +243,7 @@ struct SettingsPopoverView: View {
                 Toggle("Auto-connect on USB-C plug-in", isOn: $store.settings.autoConnectUSB)
                 Toggle("Keep phone awake while mirroring", isOn: $store.settings.stayAwake)
                 Toggle("Turn phone screen off on connect", isOn: $store.settings.turnScreenOffOnStart)
+                Toggle("Wake phone display on physical touch", isOn: $store.settings.wakeScreenOnPhysicalTouch)
                 Toggle("Lock & sleep phone on disconnect", isOn: $store.settings.powerOffOnClose)
                 Toggle("Two-way clipboard sync", isOn: $store.settings.clipboardAutosync)
                 Toggle("Float window above other apps", isOn: $store.settings.alwaysOnTop)

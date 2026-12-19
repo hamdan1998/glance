@@ -2,6 +2,12 @@
 
 All notable changes to **Glance** will be documented in this file.
 
+## [1.0.1] — Auto-Wake Phone Screen on Physical Touch
+
+### New & Fixed
+- **Automatic Phone Screen Wake on Physical Touch**: When you turn off your phone's display from Glance (`⌥⌘O` or *Turn phone screen off on connect*), Glance now monitors your Android device's hardware touchscreen at 0% idle CPU and **automatically turns your phone screen back ON** the moment your finger (or stylus/S-Pen) physically touches the phone — while clicks from your MacBook keep the display dark. Enabled by default with a toggle in **Settings → Wake phone display on physical touch**.
+- **Backwards-Compatible Settings Migration**: Safely preserves existing user preferences when upgrading between Glance versions.
+
 ## [1.0.0] — Initial Public Release
 
 ### Highlights

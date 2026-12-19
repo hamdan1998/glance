@@ -362,6 +362,16 @@ public final class ADBService: @unchecked Sendable {
         _ = try? await run(["-s", serial, "shell", "settings", "put", "system", "show_touches", enabled ? "1" : "0"], timeout: 3)
     }
 
+    /// Discovers physical touchscreen (and stylus) `/dev/input/event*` nodes so Glance can automatically
+    /// wake the phone's physical display the instant the user touches the phone while mirrored with screen off.
+    public func discoverTouchInputDevicePaths(serial: String) async -> [String] {
+        guard let res = try? await run(["-s", serial, "shell", "getevent -lp 2>/dev/null"], timeout: 4),
+              !res.stdout.isEmpty else {
+            return []
+        }
+        return PhysicalTouchWakeMonitor.parseTouchInputDevicePaths(from: res.stdout)
+    }
+
     /// Queries launchable apps on any Android device using `scrcpy-server v5.1` (`list_apps=true`)
     /// so users get accurate human-readable app names (WhatsApp, Instagram, YouTube, Camera, etc.).
     public func listInstalledApps(serial: String) async throws -> [AndroidInstalledApp] {

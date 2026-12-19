@@ -475,10 +475,37 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
     public var autoConnectUSB: Bool = false
     public var alwaysOnTop: Bool = false
     public var turnScreenOffOnStart: Bool = false
+    public var wakeScreenOnPhysicalTouch: Bool = true
     public var showTouchIndicator: Bool = false
     public var showCameraCutout: Bool = false
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        codec = try c.decodeIfPresent(VideoCodecChoice.self, forKey: .codec) ?? .h265
+        resolution = try c.decodeIfPresent(ResolutionPreset.self, forKey: .resolution) ?? .crisp
+        frameRate = try c.decodeIfPresent(FrameRatePreset.self, forKey: .frameRate) ?? .fps120
+        bitRate = try c.decodeIfPresent(BitRatePreset.self, forKey: .bitRate) ?? .mbps8
+        videoPacingMode = try c.decodeIfPresent(VideoPacingMode.self, forKey: .videoPacingMode) ?? .balanced
+        audioMode = try c.decodeIfPresent(AudioRoutingMode.self, forKey: .audioMode) ?? .macOnly
+        audioCodec = try c.decodeIfPresent(AudioCodecChoice.self, forKey: .audioCodec) ?? .opus
+        audioLatency = try c.decodeIfPresent(AudioLatencyPreset.self, forKey: .audioLatency) ?? .balanced
+        audioVolume = try c.decodeIfPresent(Double.self, forKey: .audioVolume) ?? 1.0
+        windowScale = try c.decodeIfPresent(WindowScalePreset.self, forKey: .windowScale) ?? .doubleXL
+        titaniumFinish = try c.decodeIfPresent(TitaniumFinish.self, forKey: .titaniumFinish) ?? .frameless
+        pinTopBar = try c.decodeIfPresent(Bool.self, forKey: .pinTopBar) ?? false
+        stayAwake = try c.decodeIfPresent(Bool.self, forKey: .stayAwake) ?? true
+        lockPhone120Hz = try c.decodeIfPresent(Bool.self, forKey: .lockPhone120Hz) ?? true
+        powerOffOnClose = try c.decodeIfPresent(Bool.self, forKey: .powerOffOnClose) ?? false
+        clipboardAutosync = try c.decodeIfPresent(Bool.self, forKey: .clipboardAutosync) ?? true
+        autoConnectUSB = try c.decodeIfPresent(Bool.self, forKey: .autoConnectUSB) ?? false
+        alwaysOnTop = try c.decodeIfPresent(Bool.self, forKey: .alwaysOnTop) ?? false
+        turnScreenOffOnStart = try c.decodeIfPresent(Bool.self, forKey: .turnScreenOffOnStart) ?? false
+        wakeScreenOnPhysicalTouch = try c.decodeIfPresent(Bool.self, forKey: .wakeScreenOnPhysicalTouch) ?? true
+        showTouchIndicator = try c.decodeIfPresent(Bool.self, forKey: .showTouchIndicator) ?? false
+        showCameraCutout = try c.decodeIfPresent(Bool.self, forKey: .showCameraCutout) ?? false
+    }
 
     /// Stream-affecting configuration tuple used to auto-apply live stream changes cleanly.
     public var streamSignature: String {

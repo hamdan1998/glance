@@ -39,7 +39,7 @@ A native macOS SwiftUI & Metal app for zero-dependency, 120 Hz frameless screen 
 
 ## Download & Install (macOS 14+)
 
-1. Open the **[Releases](../../releases/latest)** page and download **`Glance-v1.0.0-macOS-universal.dmg`** (works natively on both **Apple Silicon M1–M4** and **Intel Macs**).
+1. Open the **[Releases](../../releases/latest)** page and download **`Glance-v1.0.1-macOS-universal.dmg`** (works natively on both **Apple Silicon M1–M4** and **Intel Macs**).
 2. Double-click the `.dmg` and drag **Glance** into your **Applications** folder.
 3. Launch **Glance** from Applications or Spotlight.
 
@@ -128,7 +128,7 @@ Glance works with **any Android 11+ device** (Samsung Galaxy, Google Pixel, OneP
 | `⇧⌘E` | Start / Stop zero-reencode MP4 + AAC recording (`~/Movies/Glance`) |
 | `⇧⌘U` | Send files or install `.apk` on Android (`/sdcard/Download/Glance`) |
 | `⇧⌘S` | Capture lossless PNG screenshot (copied to clipboard & saved to `~/Pictures/Glance`) |
-| `⌥⌘O` | Turn physical Android display Off / On while continuing to mirror |
+| `⌥⌘O` | Turn physical Android display Off / On (auto-wakes instantly when you physically touch the phone!) |
 | `⌘N` / `⇧⌘N` | Expand Notifications / Quick Settings |
 | `⌘V` / `⌘C` / `⌘X` | Paste from Mac / Copy or Cut from Android |
 | `⌘R` | Rotate display |

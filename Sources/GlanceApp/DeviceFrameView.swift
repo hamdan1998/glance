@@ -183,7 +183,7 @@ struct DeviceFrameView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "moon.fill")
                             .font(.system(size: 9, weight: .semibold))
-                        Text("Phone Display Off")
+                        Text(store.settings.wakeScreenOnPhysicalTouch ? "Phone Display Off · Touch phone to wake" : "Phone Display Off")
                             .font(.system(size: 10, weight: .medium))
                     }
                     .foregroundStyle(.white.opacity(0.82))

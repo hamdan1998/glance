@@ -31,6 +31,9 @@ public final class MirrorStore {
             if oldValue.pinTopBar != settings.pinTopBar {
                 onWindowLayoutChanged?()
             }
+            if oldValue.wakeScreenOnPhysicalTouch != settings.wakeScreenOnPhysicalTouch {
+                updatePhysicalTouchWakeMonitor()
+            }
             if oldValue.audioVolume != settings.audioVolume {
                 activeSession?.setAudioVolume(Float(settings.audioVolume))
             }
@@ -76,6 +79,7 @@ public final class MirrorStore {
 
     // Zero-copy 120 Hz Metal NV12 GPU renderer (completely off the main thread!)
     public let metalRenderer = MetalVideoRenderer()
+    private let physicalTouchWakeMonitor = PhysicalTouchWakeMonitor()
 
     // Window callbacks
     public var onAlwaysOnTopChanged: ((Bool) -> Void)?
@@ -268,6 +272,7 @@ public final class MirrorStore {
             Task { _ = await session.stopRecording() }
         }
         stopSessionInternal(markManual: true)
+        physicalTouchWakeMonitor.stop()
         connectionState = .idle
         metrics = StreamMetrics()
         isPhoneScreenOff = false
@@ -329,6 +334,7 @@ public final class MirrorStore {
         if markManual, let dev = activeDevice {
             lastManuallyDisconnectedSerial = dev.serial
         }
+        physicalTouchWakeMonitor.stop()
         activeSession?.delegate = nil
         activeSession?.stop()
         activeSession = nil
@@ -413,10 +419,37 @@ public final class MirrorStore {
         guard let session = activeSession else { return }
         isPhoneScreenOff.toggle()
         session.setDisplayPower(on: !isPhoneScreenOff)
+        updatePhysicalTouchWakeMonitor()
         showToast(
-            isPhoneScreenOff ? "Phone display turned off" : "Phone display turned on",
+            isPhoneScreenOff
+                ? (settings.wakeScreenOnPhysicalTouch ? "Phone display off · touch phone to wake" : "Phone display turned off")
+                : "Phone display turned on",
             symbol: isPhoneScreenOff ? "moon.fill" : "sun.max.fill"
         )
+    }
+
+    private func updatePhysicalTouchWakeMonitor() {
+        guard isPhoneScreenOff,
+              settings.wakeScreenOnPhysicalTouch,
+              connectionState.isMirroring,
+              let adb,
+              let device = activeDevice else {
+            physicalTouchWakeMonitor.stop()
+            return
+        }
+        physicalTouchWakeMonitor.start(serial: device.serial, adb: adb) { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.wakePhoneDisplayFromPhysicalTouch()
+            }
+        }
+    }
+
+    private func wakePhoneDisplayFromPhysicalTouch() {
+        guard isPhoneScreenOff, let session = activeSession else { return }
+        isPhoneScreenOff = false
+        physicalTouchWakeMonitor.stop()
+        session.setDisplayPower(on: true)
+        showToast("Phone display woke on touch", symbol: "hand.tap.fill")
     }
 
     public func toggleAudioMute() {
@@ -856,6 +889,7 @@ extension MirrorStore: ScrcpySessionDelegate {
             self.isAudioMuted = false
             self.onWindowLayoutChanged?()
             self.startBatteryMonitor(for: updatedDevice.serial)
+            self.updatePhysicalTouchWakeMonitor()
         }
     }
 
@@ -953,6 +987,7 @@ extension MirrorStore: ScrcpySessionDelegate {
         Task { @MainActor [weak self] in
             guard let self, self.activeSession === session else { return }
             self.activeSession = nil
+            self.physicalTouchWakeMonitor.stop()
             self.isPhoneScreenOff = false
             self.isAudioMuted = false
             self.batteryTask?.cancel()

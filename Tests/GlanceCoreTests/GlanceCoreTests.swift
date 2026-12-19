@@ -546,6 +546,7 @@ struct GlanceCoreTests {
         #expect(defaults.bitRate == .mbps8)
         #expect(defaults.videoPacingMode == .balanced)
         #expect(defaults.pinTopBar == false)
+        #expect(defaults.wakeScreenOnPhysicalTouch == true)
         #expect(defaults.audioMode == .macOnly)
         #expect(defaults.audioCodec == .opus)
         #expect(defaults.audioLatency == .balanced)
@@ -678,5 +679,45 @@ struct GlanceCoreTests {
         for i in 1..<upSteps.count {
             #expect(upSteps[i].y >= upSteps[i - 1].y)
         }
+    }
+
+    @Test("PhysicalTouchWakeMonitor discovers touchscreens/stylus cleanly and ignores touchpads and grip noise")
+    func physicalTouchWakeMonitorParsingAndTriggers() {
+        let sampleGeteventLP = """
+        add device 1: /dev/input/event12
+          name:     "sec_e-pen"
+          events:
+            KEY (0001): BTN_TOUCH             BTN_STYLUS
+        add device 2: /dev/input/event9
+          name:     "sec_touchpad"
+          events:
+            KEY (0001): BTN_TOUCH
+            ABS (0003): ABS_MT_POSITION_X     : value 0, min 0, max 4095
+        add device 3: /dev/input/event8
+          name:     "sec_touchscreen"
+          events:
+            KEY (0001): KEY_WAKEUP            BTN_TOUCH             BTN_GRIPL2
+            ABS (0003): ABS_MT_POSITION_X     : value 0, min 0, max 4095
+        add device 4: /dev/input/event2
+          name:     "pmic_pwrkey"
+          events:
+            KEY (0001): KEY_POWER
+        """
+
+        let paths = PhysicalTouchWakeMonitor.parseTouchInputDevicePaths(from: sampleGeteventLP)
+        // Selects real touchscreen first, then stylus; skips sec_touchpad & pmic_pwrkey!
+        #expect(paths == ["/dev/input/event8", "/dev/input/event12"])
+        #expect(PhysicalTouchWakeMonitor.isSafeEventDevicePath("/dev/input/event8") == true)
+        #expect(PhysicalTouchWakeMonitor.isSafeEventDevicePath("/dev/input/event8; rm -rf /") == false)
+
+        // Genuine finger/stylus touch down, wakeup, and MT coordinates trigger wake
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_TOUCH            DOWN\r") == true)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       KEY_WAKEUP           DOWN") == true)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_ABS       ABS_MT_POSITION_X    00000842") == true)
+
+        // Finger lift, palm/grip noise, and SYN_REPORT must NOT trigger false wakes
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_TOUCH            UP") == false)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_GRIPL2           DOWN") == false)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_SYN       SYN_REPORT           00000000") == false)
     }
 }

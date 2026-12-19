@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Builds a release-ready Glance.app + styled drag-to-Applications DMG + ZIP + SHA256SUMS.txt
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${GLANCE_VERSION:-1.0.0}"
+VERSION="${GLANCE_VERSION:-1.0.1}"
 APP_NAME="Glance"
 APP_BUNDLE="$ROOT_DIR/dist/${APP_NAME}.app"
 RELEASE_DIR="$ROOT_DIR/dist/release"
