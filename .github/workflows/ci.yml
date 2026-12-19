@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    name: Build & Test (macOS)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch official Android Platform Tools (adb)
+        run: ./scripts/fetch-tools.sh
+
+      - name: Build Glance (Release)
+        run: swift build -c release
+
+      - name: Run GlanceCoreTests
+        run: swift test
+
+      - name: Assemble Glance.app bundle
+        run: GLANCE_UNIVERSAL=0 ./scripts/build-app.sh

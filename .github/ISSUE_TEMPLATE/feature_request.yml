@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest an improvement or new tool for Glance
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like Glance to do?
+      description: Describe the workflow or problem this would improve.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional Context
+      description: Any examples, shortcuts, or Android brand considerations.

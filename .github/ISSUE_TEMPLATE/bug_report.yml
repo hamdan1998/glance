@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a bug or connection issue in Glance
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly and what you expected to happen.
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS Version & Mac Model
+      placeholder: "e.g. macOS 15.3 · MacBook Pro M3 Pro"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android Device & OS Version
+      placeholder: "e.g. Galaxy S25 Ultra (One UI 7 / Android 15) or Pixel 9 Pro (Android 15)"
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection Type
+      options:
+        - USB-C
+        - Wi-Fi Fast (Direct TCP)
+        - Wi-Fi TLS (Wireless Debugging)
+        - Both USB-C & Wi-Fi
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Connect device via...
+        2. Open Settings -> ...
+        3. Observe...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Optional Diagnostic Log (Sanitized)
+      description: "Optional: launch with `GLANCE_DIAGNOSTICS=1 open /Applications/Glance.app` and paste the tail of `~/Library/Logs/Glance/session.log` (contains zero serials or IPs)."
+      render: text

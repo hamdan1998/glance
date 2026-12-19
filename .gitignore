@@ -1,0 +1,5 @@
+.build/
+dist/
+.DS_Store
+Resources/bin/adb
+Resources/bin/ADB-NOTICE.txt

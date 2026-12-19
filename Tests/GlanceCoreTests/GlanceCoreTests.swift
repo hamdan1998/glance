@@ -1,0 +1,682 @@
+import Foundation
+import Testing
+import CoreMedia
+@testable import GlanceCore
+
+@Suite("GlanceCore Protocol, Decoder, Pacer & ADB Tests")
+struct GlanceCoreTests {
+
+    @Test("Parse scrcpy v5.1 session meta headers")
+    func parseSessionMetaHeader() {
+        var data = Data()
+        data.appendUInt32BE(0x8000_0000) // PACKET_FLAG_SESSION >> 32
+        data.appendUInt32BE(1440)
+        data.appendUInt32BE(3120)
+
+        let parsed = VideoPacketHeader.parse(data)
+        #expect(parsed == .sessionMeta(width: 1440, height: 3120, isClientResize: false))
+
+        var resizeData = Data()
+        resizeData.appendUInt32BE(0x8000_0001) // client resize flag
+        resizeData.appendUInt32BE(3120)
+        resizeData.appendUInt32BE(1440)
+        #expect(VideoPacketHeader.parse(resizeData) == .sessionMeta(width: 3120, height: 1440, isClientResize: true))
+    }
+
+    @Test("Parse scrcpy v5.1 config, keyframe, and delta frame headers")
+    func parseConfigAndKeyFrameHeaders() {
+        var configHeader = Data()
+        configHeader.appendUInt64BE(ScrcpyProtocol.packetFlagConfig)
+        configHeader.appendUInt32BE(42)
+        #expect(
+            VideoPacketHeader.parse(configHeader) ==
+                .frame(ptsUs: 0, isConfig: true, isKeyFrame: false, payloadSize: 42)
+        )
+
+        let pts: UInt64 = 123_456_789
+        var keyHeader = Data()
+        keyHeader.appendUInt64BE(ScrcpyProtocol.packetFlagKeyFrame | pts)
+        keyHeader.appendUInt32BE(8192)
+        #expect(
+            VideoPacketHeader.parse(keyHeader) ==
+                .frame(ptsUs: pts, isConfig: false, isKeyFrame: true, payloadSize: 8192)
+        )
+
+        var deltaHeader = Data()
+        deltaHeader.appendUInt64BE(pts + 8333)
+        deltaHeader.appendUInt32BE(2048)
+        #expect(
+            VideoPacketHeader.parse(deltaHeader) ==
+                .frame(ptsUs: pts + 8333, isConfig: false, isKeyFrame: false, payloadSize: 2048)
+        )
+    }
+
+    @Test("Serialize scrcpy v5.1 touch event packet (32 bytes)")
+    func injectTouchBinaryFormat() {
+        let packet = ControlMessageBuilder.injectTouch(
+            action: .down,
+            pointerID: ScrcpyProtocol.pointerIDGenericFinger,
+            x: 720,
+            y: 1560,
+            screenWidth: 1440,
+            screenHeight: 3120,
+            pressure: 1.0,
+            actionButton: 0,
+            buttons: 0
+        )
+
+        #expect(packet.count == 32)
+        #expect(packet[0] == 2) // TYPE_INJECT_TOUCH_EVENT
+        #expect(packet[1] == 0) // ACTION_DOWN
+        #expect(packet.readUInt64BE(at: 2) == UInt64(bitPattern: -2))
+        #expect(packet.readUInt32BE(at: 10) == 720)
+        #expect(packet.readUInt32BE(at: 14) == 1560)
+        #expect(packet.readUInt16BE(at: 18) == 1440)
+        #expect(packet.readUInt16BE(at: 20) == 3120)
+        #expect(packet.readUInt16BE(at: 22) == 0xFFFF)
+        #expect(packet.readUInt32BE(at: 24) == 0)
+        #expect(packet.readUInt32BE(at: 28) == 0)
+    }
+
+    @Test("Serialize scrcpy v5.1 scroll event packet (21 bytes)")
+    func injectScrollBinaryFormat() {
+        let packet = ControlMessageBuilder.injectScroll(
+            x: 500,
+            y: 1000,
+            screenWidth: 1440,
+            screenHeight: 3120,
+            hScroll: 0.0,
+            vScroll: 8.0,
+            buttons: 0
+        )
+
+        #expect(packet.count == 21)
+        #expect(packet[0] == 3)
+        #expect(packet.readUInt32BE(at: 1) == 500)
+        #expect(packet.readUInt32BE(at: 5) == 1000)
+        #expect(packet.readUInt16BE(at: 9) == 1440)
+        #expect(packet.readUInt16BE(at: 11) == 3120)
+        #expect(Int16(bitPattern: packet.readUInt16BE(at: 13)) == 0)
+        #expect(Int16(bitPattern: packet.readUInt16BE(at: 15)) == 16384)
+        #expect(packet.readUInt32BE(at: 17) == 0)
+    }
+
+    @Test("Chunk multi-byte UTF-8 text safely under 300 bytes")
+    func injectTextMultiByteUTF8Chunking() {
+        let emojiRun = String(repeating: "📱", count: 100)
+        let packets = ControlMessageBuilder.injectText(emojiRun)
+        #expect(packets.count == 2)
+
+        var reconstructed = ""
+        for packet in packets {
+            #expect(packet[0] == 1)
+            let len = Int(packet.readUInt32BE(at: 1))
+            #expect(len <= ScrcpyProtocol.injectTextMaxBytes)
+            let textData = packet.subdata(in: 5..<(5 + len))
+            let chunk = String(data: textData, encoding: .utf8)
+            #expect(chunk != nil)
+            reconstructed += chunk ?? ""
+        }
+        #expect(reconstructed == emojiRun)
+    }
+
+    @Test("Serialize clipboard & display power messages")
+    func setClipboardAndDisplayPower() {
+        let clip = ControlMessageBuilder.setClipboard(sequence: 42, text: "Hello Glance", paste: true)
+        #expect(clip[0] == 9)
+        #expect(clip.readUInt64BE(at: 1) == 42)
+        #expect(clip[9] == 1)
+        #expect(clip.readUInt32BE(at: 10) == 12)
+        #expect(String(data: clip.subdata(in: 14..<26), encoding: .utf8) == "Hello Glance")
+
+        #expect(ControlMessageBuilder.setDisplayPower(on: false) == Data([10, 0]))
+        #expect(ControlMessageBuilder.setDisplayPower(on: true) == Data([10, 1]))
+    }
+
+    @Test("Split Annex-B NAL units with mixed 3- and 4-byte start codes and pack AVCC")
+    func annexBSplitAndAVCC() {
+        let stream = Data([
+            0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0xC0, 0x1E,
+            0x00, 0x00, 0x01, 0x68, 0xCE, 0x3C, 0x80,
+            0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84
+        ])
+
+        let units = AnnexBParser.splitNALUnits(from: stream)
+        #expect(units.count == 3)
+        #expect(AnnexBParser.h264NALType(units[0]) == 7)
+        #expect(AnnexBParser.h264NALType(units[1]) == 8)
+        #expect(AnnexBParser.h264NALType(units[2]) == 5)
+
+        let avcc = AnnexBParser.packLengthPrefixed([units[2]])
+        #expect(avcc.readUInt32BE(at: 0) == 3)
+        #expect(avcc.subdata(in: 4..<7) == units[2])
+    }
+
+    @Test("Build CoreMedia H.264 format description and CMSampleBuffer")
+    func coreMediaH264FormatDescription() throws {
+        // Real H.264 Baseline 640x480 SPS + PPS
+        let sps = Data([0x67, 0x42, 0x00, 0x1E, 0x95, 0xA8, 0x28, 0x0F, 0x64])
+        let pps = Data([0x68, 0xCE, 0x3C, 0x80])
+
+        let desc = try #require(VideoStreamDecoder.makeH264FormatDescription(sps: sps, pps: pps))
+        let dims = CMVideoFormatDescriptionGetDimensions(desc)
+        #expect(dims.width == 640)
+        #expect(dims.height == 480)
+
+        let dummyIDR = AnnexBParser.packLengthPrefixed([Data([0x65, 0x88, 0x84, 0x21, 0xA0])])
+        let sample = VideoStreamDecoder.makeSampleBuffer(
+            avccData: dummyIDR,
+            formatDescription: desc,
+            frameIndex: 1,
+            isKeyFrame: true
+        )
+        #expect(sample != nil)
+    }
+
+    @Test("Parse ADB devices output and recognize Galaxy S25 Ultra SKUs")
+    func parseADBDevicesOutput() {
+        let sample = """
+        List of devices attached
+        RFCX109ABCD            device usb:1-1 product:pa3qxxx model:SM_S938B device:pa3q transport_id:1
+        192.168.1.42:5555      device product:pa3qxxx model:SM_S938U device:pa3q transport_id:2
+        R5CT9000001            unauthorized usb:1-2 transport_id:3
+        """
+
+        let devices = ADBService.parseDevicesOutput(sample)
+        #expect(devices.count == 3)
+
+        #expect(devices[0].serial == "RFCX109ABCD")
+        #expect(devices[0].transport == .usb)
+        #expect(devices[0].state == .device)
+        #expect(devices[0].displayName == "Galaxy S25 Ultra")
+        #expect(devices[0].isS25Ultra)
+
+        #expect(devices[1].serial == "192.168.1.42:5555")
+        #expect(devices[1].transport == .wifi)
+        #expect(devices[1].displayName == "Galaxy S25 Ultra")
+        #expect(devices[1].isS25Ultra)
+
+        #expect(devices[2].state == .unauthorized)
+        #expect(!devices[2].state.isReady)
+    }
+
+    @Test("Parse mDNS wireless debugging services and device Wi-Fi IP")
+    func parseMDNSAndWiFiIP() {
+        let mdns = """
+        List of discovered mdns services
+        adb-RFCX109ABCD-XyZ123\t_adb-tls-connect._tcp\t192.168.1.42:41327
+        studio-998877\t_adb-tls-pairing._tcp\t192.168.1.42:37119
+        """
+        let services = ADBService.parseMDNSOutput(mdns)
+        #expect(services.count == 2)
+        #expect(services[0].kind == .connect)
+        #expect(services[0].address == "192.168.1.42:41327")
+        #expect(services[1].kind == .pairing)
+        #expect(services[1].port == 37119)
+
+        let ipRoute = """
+        192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.42
+        10.0.0.0/8 dev rmnet0 proto kernel scope link src 10.42.0.5
+        """
+        #expect(ADBService.parseWiFiIPFromRoute(ipRoute) == "192.168.1.42")
+
+        let ipAddr = """
+        28: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP>
+            inet 192.168.68.105/22 brd 192.168.71.255 scope global wlan0
+        """
+        #expect(ADBService.parseWiFiIPFromAddr(ipAddr) == "192.168.68.105")
+    }
+
+    @Test("Allocate ephemeral local TCP port")
+    func allocateFreeLocalPort() throws {
+        let port = try ADBService.allocateFreeLocalPort()
+        #expect(port > 1024)
+    }
+
+    @Test("Locate bundled adb and scrcpy-server v5.1 binaries")
+    func locateBundledTools() throws {
+        let paths = try ToolLocator.locate()
+        #expect(FileManager.default.isExecutableFile(atPath: paths.adbURL.path))
+        #expect(FileManager.default.fileExists(atPath: paths.scrcpyServerURL.path))
+    }
+
+    @Test("TCPSocket loopback round-trip readExact and writeAll")
+    func tcpSocketLoopbackRoundTrip() throws {
+        let listenFD = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        #expect(listenFD >= 0)
+        defer { Darwin.close(listenFD) }
+
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = 0
+        addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+
+        let bindRes = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(listenFD, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        #expect(bindRes == 0)
+        #expect(Darwin.listen(listenFD, 1) == 0)
+
+        var bound = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &bound) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.getsockname(listenFD, $0, &len)
+            }
+        }
+        let port = UInt16(bigEndian: bound.sin_port)
+
+        let payload = Data([0x00, 0x68, 0x32, 0x36, 0x34, 0xAA, 0xBB, 0xCC])
+        let sem = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            let clientFD = Darwin.accept(listenFD, nil, nil)
+            if clientFD >= 0 {
+                payload.withUnsafeBytes { buf in
+                    _ = Darwin.send(clientFD, buf.baseAddress, buf.count, 0)
+                }
+                Darwin.close(clientFD)
+            }
+            sem.signal()
+        }
+
+        let sock = TCPSocket()
+        try sock.connect(host: "127.0.0.1", port: port, timeoutMs: 2000)
+        let received = try sock.readExact(count: payload.count)
+        sock.close()
+        sem.wait()
+
+        #expect(received == payload)
+    }
+
+    @Test("Compile zero-copy Metal NV12 shader pipeline")
+    func metalNV12PipelineCompiles() {
+        let renderer = MetalVideoRenderer()
+        #expect(renderer.isMetalReady)
+    }
+
+    @Test("Trackpad vertical scroll locks strictly vertical and prevents Instagram sideways drift")
+    func trackpadVerticalAxisLockBlocksHorizontalDrift() {
+        let engine = TrackpadGestureEngine()
+        var t: TimeInterval = 100.0
+
+        let down = engine.handleScroll(
+            hasPreciseDeltas: true, phase: .began, momentumPhase: .none,
+            deltaX: 0, deltaY: 0, cursorNormX: 0.5, cursorNormY: 0.6,
+            viewWidth: 420, viewHeight: 900, timestamp: t
+        )
+        // Must not emit premature ACTION_DOWN before real movement (prevents accidental tap/pause)
+        #expect(down.isEmpty)
+
+        // Simulate two-finger upward swipe with messy leftward wobble (what broke Instagram Reels)
+        var emittedMoves: [(CGFloat, CGFloat)] = []
+        for _ in 0..<8 {
+            t += 0.016
+            let acts = engine.handleScroll(
+                hasPreciseDeltas: true, phase: .changed, momentumPhase: .none,
+                deltaX: -4.5, deltaY: -18.0, cursorNormX: 0.5, cursorNormY: 0.6,
+                viewWidth: 420, viewHeight: 900, timestamp: t
+            )
+            for a in acts {
+                if case .touch(.move, _, let x, let y) = a {
+                    emittedMoves.append((x, y))
+                }
+            }
+        }
+
+        #expect(engine.lockedAxis == .vertical)
+        #expect(!emittedMoves.isEmpty)
+        // X coordinate must NEVER drift sideways while scrolling vertically!
+        for (x, _) in emittedMoves {
+            #expect(abs(x - 0.5) < 0.0001)
+        }
+        // Y coordinate must smoothly decrease (virtual finger sliding UP -> next reel)
+        #expect(emittedMoves.last!.1 < 0.55)
+    }
+
+    @Test("Trackpad momentum phase is ignored so TikTok advances by exactly 1 reel per flick")
+    func trackpadMomentumIgnoredForTikTokSingleReelSnap() {
+        let engine = TrackpadGestureEngine()
+        var t: TimeInterval = 200.0
+
+        _ = engine.handleScroll(
+            hasPreciseDeltas: true, phase: .began, momentumPhase: .none,
+            deltaX: 0, deltaY: 0, cursorNormX: 0.5, cursorNormY: 0.6,
+            viewWidth: 420, viewHeight: 900, timestamp: t
+        )
+        for _ in 0..<5 {
+            t += 0.016
+            _ = engine.handleScroll(
+                hasPreciseDeltas: true, phase: .changed, momentumPhase: .none,
+                deltaX: 0, deltaY: -20, cursorNormX: 0.5, cursorNormY: 0.6,
+                viewWidth: 420, viewHeight: 900, timestamp: t
+            )
+        }
+        t += 0.016
+        let endActs = engine.handleScroll(
+            hasPreciseDeltas: true, phase: .ended, momentumPhase: .none,
+            deltaX: 0, deltaY: 0, cursorNormX: 0.5, cursorNormY: 0.6,
+            viewWidth: 420, viewHeight: 900, timestamp: t
+        )
+        #expect(endActs.contains { if case .touch(.up, _, _, _) = $0 { return true }; return false })
+        #expect(!engine.isSwipeActive)
+
+        // Now flood 40 macOS inertial momentum events — ZERO Android events may be emitted!
+        for _ in 0..<40 {
+            t += 0.016
+            let momentumActs = engine.handleScroll(
+                hasPreciseDeltas: true, phase: .none, momentumPhase: .changed,
+                deltaX: 0, deltaY: -12, cursorNormX: 0.5, cursorNormY: 0.6,
+                viewWidth: 420, viewHeight: 900, timestamp: t
+            )
+            #expect(momentumActs.isEmpty)
+        }
+    }
+
+    @Test("Trackpad deliberate horizontal swipe locks horizontal and moves in natural direction")
+    func trackpadHorizontalSwipe() {
+        let engine = TrackpadGestureEngine()
+        var t: TimeInterval = 300.0
+
+        _ = engine.handleScroll(
+            hasPreciseDeltas: true, phase: .began, momentumPhase: .none,
+            deltaX: 0, deltaY: 0, cursorNormX: 0.5, cursorNormY: 0.5,
+            viewWidth: 420, viewHeight: 900, timestamp: t
+        )
+        var lastX: CGFloat = 0.5
+        var lastY: CGFloat = 0.5
+        for _ in 0..<6 {
+            t += 0.016
+            let acts = engine.handleScroll(
+                hasPreciseDeltas: true, phase: .changed, momentumPhase: .none,
+                deltaX: -16, deltaY: 1.0, cursorNormX: 0.5, cursorNormY: 0.5,
+                viewWidth: 420, viewHeight: 900, timestamp: t
+            )
+            for a in acts {
+                if case .touch(.move, _, let x, let y) = a {
+                    lastX = x; lastY = y
+                }
+            }
+        }
+        #expect(engine.lockedAxis == .horizontal)
+        #expect(lastX < 0.45)
+        #expect(abs(lastY - 0.5) < 0.0001)
+    }
+
+    @Test("Trackpad pinch-to-zoom emits symmetric dual-finger multi-touch events")
+    func trackpadPinchToZoom() {
+        let engine = TrackpadGestureEngine()
+        let begin = engine.handleMagnify(phase: .began, magnification: 0, cursorNormX: 0.5, cursorNormY: 0.5)
+        #expect(begin.count == 2)
+        #expect(engine.isPinchActive)
+
+        let zoomIn = engine.handleMagnify(phase: .changed, magnification: 0.3, cursorNormX: 0.5, cursorNormY: 0.5)
+        #expect(zoomIn.count == 2)
+
+        let end = engine.handleMagnify(phase: .ended, magnification: 0, cursorNormX: 0.5, cursorNormY: 0.5)
+        #expect(end.count == 2)
+        #expect(!engine.isPinchActive)
+    }
+
+    @Test("PCMAudioRingBuffer primes, smooth-resamples drift, crossfades bursts, and recovers without dead-silence traps")
+    func pcmAudioRingBufferBehavior() {
+        let ring = PCMAudioRingBuffer(capacityMs: 420, baseTargetMs: 30, maxAdaptiveTargetMs: 60, hardCeilingMs: 140)
+
+        // Generate 30 ms of known 48kHz stereo Int16 LE frames (+16384 left, -16384 right)
+        let frames30ms = 48 * 30
+        var pcm = Data(capacity: frames30ms * 4)
+        for _ in 0..<frames30ms {
+            var l = Int16(16384).littleEndian
+            var r = Int16(-16384).littleEndian
+            withUnsafeBytes(of: &l) { pcm.append(contentsOf: $0) }
+            withUnsafeBytes(of: &r) { pcm.append(contentsOf: $0) }
+        }
+
+        ring.writePCMBytes(pcm)
+        ring.writePCMBytes(pcm)
+        #expect(ring.bufferedFrames == frames30ms * 2)
+
+        var left = [Float](repeating: 0, count: 256)
+        var right = [Float](repeating: 0, count: 256)
+        let readCount = ring.readDeinterleavedFloat(intoLeft: &left, right: &right, frameCount: 256, gain: 1.0)
+        #expect(readCount == 256)
+        // Smooth 32-sample fade-in avoids clicks on start; steady-state at index 64 matches +0.5 / -0.5
+        #expect(abs(left[0]) < abs(left[64]))
+        #expect(abs(left[64] - 0.5) < 0.01)
+        #expect(abs(right[64] + 0.5) < 0.01)
+
+        // Writing slightly above target should engage gentle PI speed-up (> 1.0x) instead of hard-chopping
+        for _ in 0..<2 {
+            ring.writePCMBytes(pcm)
+        }
+        #expect(ring.currentPlaybackRate >= 1.0 && ring.currentPlaybackRate <= 1.02)
+
+        // Extreme burst (> 140 ms) triggers click-free crossfade trim cleanly below hardCeilingFrames
+        for _ in 0..<6 {
+            ring.writePCMBytes(pcm)
+        }
+        #expect(ring.bufferedFrames <= ring.hardCeilingFrames)
+    }
+
+    @Test("ScrcpyAudioDecoder parses Opus TOC durations and decodes native CoreAudio Opus packets")
+    func opusAudioDecoderRoundTrip() {
+        // RFC 6716 TOC byte 0xFC = config 31 (Fullband CELT 20ms = 960), stereo, 1 frame
+        #expect(ScrcpyAudioDecoder.parseOpusPacketFrameCount(Data([0xFC, 0x00, 0x00])) == 960)
+        // Config 30 (Fullband CELT 10ms = 480), stereo, 1 frame -> (30<<3)|4 = 0xF4
+        #expect(ScrcpyAudioDecoder.parseOpusPacketFrameCount(Data([0xF4, 0x00])) == 480)
+        // Config 31, stereo, 2 equal frames (code 1) -> 0xFD = 1920 samples
+        #expect(ScrcpyAudioDecoder.parseOpusPacketFrameCount(Data([0xFD, 0x00])) == 1920)
+
+        // Verify OpusHead config packet + raw decoder path
+        let opusHead = Data([
+            0x4F, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64, // "OpusHead"
+            0x01, 0x02, 0x38, 0x01, 0x80, 0xBB, 0x00, 0x00, 0x00, 0x00, 0x00
+        ])
+        let dec = ScrcpyAudioDecoder(codec: .opus)
+        dec.configure(withConfigPacket: opusHead)
+        // Minimal valid 20ms stereo Opus DTX silence frame (0xFC 0xFF 0xFE)
+        let samples1 = dec.decodePacket(Data([0xFC, 0xFF, 0xFE]))
+        let samples2 = dec.decodePacket(Data([0xFC, 0xFF, 0xFE]))
+        // Packet 2 should yield a full 960 stereo frames (1920 Float32 samples)
+        #expect(samples1.count + samples2.count >= 1920)
+    }
+
+    @Test("Serialize scrcpy v5.1 startApp & scanFile control messages and parse battery + app list")
+    func startAppScanFileBatteryAndAppList() {
+        let startMsg = ControlMessageBuilder.startApp("com.instagram.android")
+        #expect(startMsg[0] == 16) // TYPE_START_APP
+        #expect(Int(startMsg[1]) == "com.instagram.android".utf8.count)
+        #expect(String(data: startMsg.dropFirst(2), encoding: .utf8) == "com.instagram.android")
+
+        let path = "/sdcard/Download/Glance/photo.jpg"
+        let msg = ControlMessageBuilder.scanFile(path)
+        #expect(msg[0] == 22) // TYPE_SCAN_FILE
+        let len = Int(msg.readUInt32BE(at: 1))
+        #expect(len == path.utf8.count)
+        #expect(String(data: msg.subdata(in: 5..<(5 + len)), encoding: .utf8) == path)
+
+        let dumpsys = """
+        Current Battery Service state:
+          AC powered: false
+          USB powered: true
+          Wireless powered: false
+          status: 2
+          level: 84
+          scale: 100
+        """
+        let battery = ADBService.parseBatteryOutput(dumpsys)
+        #expect(battery == BatteryStatus(level: 84, isCharging: true))
+
+        let appsOutput = """
+        [server] List of apps:
+         * Camera                         com.sec.android.app.camera
+         * Live Transcribe & Sound Notifications
+                                          com.google.audio.hearing.visualization.accessibility.scribe
+         - WhatsApp                       com.whatsapp
+         - Instagram                      com.instagram.android
+        """
+        let parsedApps = ADBService.parseListAppsOutput(appsOutput)
+        #expect(parsedApps.count == 4)
+        // User apps sorted first (Instagram, WhatsApp), then system apps (Camera, Live Transcribe)
+        #expect(parsedApps[0].name == "Instagram")
+        #expect(parsedApps[0].isSystem == false)
+        #expect(parsedApps[1].name == "WhatsApp")
+        #expect(parsedApps[3].packageName == "com.google.audio.hearing.visualization.accessibility.scribe")
+    }
+
+    @Test("ScreenOCRService extracts 6-digit 2FA/OTP codes accurately without false positives")
+    func screenOCROTPExtraction() {
+        #expect(ScreenOCRService.extractLikelyOTP(from: ["Google Authenticator", "482 917", "user@example.com"]) == "482917")
+        #expect(ScreenOCRService.extractLikelyOTP(from: ["Your verification code is 739-104 for login"]) == "739104")
+        #expect(ScreenOCRService.extractLikelyOTP(from: ["Order total $124.50", "Item 202612"]) == nil)
+    }
+
+    @Test("Default MirrorSettings uses Frameless, 2XL Edge-to-Edge, H.265 1920p, Responsive Pacing, and Opus audio")
+    func defaultSettingsVerification() {
+        let defaults = MirrorSettings()
+        #expect(defaults.titaniumFinish == .frameless)
+        #expect(defaults.windowScale == .doubleXL)
+        #expect(defaults.windowScale.isEdgeToEdge == true)
+        #expect(WindowScalePreset.tripleXL.usesFullDisplayHeight == true)
+        #expect(WindowScalePreset.allCases.map(\.label) == ["S", "M", "L", "XL", "2XL", "3XL"])
+        #expect(defaults.codec == .h265)
+        #expect(defaults.resolution == .crisp)
+        #expect(defaults.bitRate == .mbps8)
+        #expect(defaults.videoPacingMode == .balanced)
+        #expect(defaults.pinTopBar == false)
+        #expect(defaults.audioMode == .macOnly)
+        #expect(defaults.audioCodec == .opus)
+        #expect(defaults.audioLatency == .balanced)
+    }
+
+    @Test("VideoFramePacer absorbs Wi-Fi bursts without dropping frames even during active press-hold scrolling")
+    func videoFramePacerAbsorbsWiFiBursts() {
+        let pacer = VideoFramePacer<Int>(isWireless: true, pacingMode: .silky)
+        let vsync = 1.0 / 120.0
+        let frameStep = 1.0 / 30.0 // 33.33 ms
+
+        var presented: [(id: Int, time: Double)] = []
+        var simTime = 10.0
+        for i in 0..<6 {
+            let ptsUs = UInt64(Double(i) * frameStep * 1_000_000.0)
+            pacer.enqueue(frame: i, ptsUs: ptsUs, arrivalTime: 10.0 + Double(i) * frameStep)
+        }
+
+        // User is actively pressing & scrolling during an 85 ms Wi-Fi burst!
+        pacer.notifyUserInteraction(at: 10.22)
+        let burstArrival = 10.0 + 8.0 * frameStep + 0.025
+        for i in 6..<9 {
+            let ptsUs = UInt64(Double(i) * frameStep * 1_000_000.0)
+            pacer.enqueue(frame: i, ptsUs: ptsUs, arrivalTime: burstArrival + Double(i - 6) * 0.0005)
+        }
+        for i in 9..<11 {
+            let ptsUs = UInt64(Double(i) * frameStep * 1_000_000.0)
+            pacer.enqueue(frame: i, ptsUs: ptsUs, arrivalTime: 10.0 + Double(i) * frameStep + 0.005)
+        }
+
+        while simTime <= 10.65 {
+            if let f = pacer.dequeueForVSync(targetPresentationTime: simTime, vsyncIntervalSec: vsync) {
+                presented.append((f, simTime))
+            }
+            simTime += vsync
+        }
+
+        // Silky mode preserves ALL burst frames (6, 7, 8) with 0 drops even while scrolling!
+        let ids = presented.map(\.id)
+        #expect(ids.contains(6))
+        #expect(ids.contains(7))
+        #expect(ids.contains(8))
+        #expect(pacer.droppedCount == 0)
+    }
+
+    @Test("VideoFramePacer Direct mode jumps immediately to newest frame with 0 ms buffer")
+    func videoFramePacerDirectModeZeroBuffer() {
+        let pacer = VideoFramePacer<Int>(isWireless: true, pacingMode: .direct)
+        let now = 50.0
+        pacer.enqueue(frame: 10, ptsUs: 1_000_000, arrivalTime: now)
+        pacer.enqueue(frame: 11, ptsUs: 1_016_666, arrivalTime: now + 0.001)
+        pacer.enqueue(frame: 12, ptsUs: 1_033_333, arrivalTime: now + 0.002)
+
+        let picked = pacer.dequeueForVSync(targetPresentationTime: now + 0.008, vsyncIntervalSec: 1.0 / 120.0)
+        #expect(picked == 12)
+        #expect(pacer.droppedCount == 2)
+    }
+
+    @Test("VideoFramePacer Soft Catch-Up holds 20-frame 120Hz Wi-Fi burst with zero overflow drops")
+    func videoFramePacerHighFPSBurstZeroOverflow() {
+        let pacer = VideoFramePacer<Int>(isWireless: true, pacingMode: .silky)
+        let vsync = 1.0 / 120.0
+        // Seed anchor
+        pacer.enqueue(frame: 0, ptsUs: 0, arrivalTime: 20.0)
+        _ = pacer.dequeueForVSync(targetPresentationTime: 20.008, vsyncIntervalSec: vsync)
+
+        // Deliver a sudden 18-frame 120 Hz scroll burst (~150 ms) all at once
+        for i in 1...18 {
+            let ptsUs = UInt64(Double(i) * vsync * 1_000_000.0)
+            pacer.enqueue(frame: i, ptsUs: ptsUs, arrivalTime: 20.155 + Double(i) * 0.0002)
+        }
+        // Capacity is 30 frames, so ZERO overflow drops occur!
+        #expect(pacer.droppedCount == 0)
+        #expect(pacer.metrics(at: 20.16).queuedFrames == 18)
+    }
+
+    @Test("VideoFramePacer Responsive mode wakes instantly on taps/typing and tightens interactive buffer <= 20ms")
+    func videoFramePacerResponsiveInstantWakeAndLowLatency() {
+        let pacer = VideoFramePacer<Int>(isWireless: true, pacingMode: .balanced)
+        let vsync = 1.0 / 120.0
+
+        // Seed stream and let a single 1% Wi-Fi beacon spike occur during passive viewing
+        let firstWake = pacer.enqueue(frame: 0, ptsUs: 0, arrivalTime: 100.0)
+        #expect(firstWake == true)
+        #expect(pacer.dequeueForVSync(targetPresentationTime: 100.0, vsyncIntervalSec: vsync) == 0)
+
+        // Simulate 1% 120 ms AWDL Wi-Fi outlier — should NOT trap Responsive mode at 145 ms!
+        _ = pacer.enqueue(frame: 1, ptsUs: 33_333, arrivalTime: 100.153)
+        #expect(pacer.dequeueForVSync(targetPresentationTime: 100.22, vsyncIntervalSec: vsync) == 1)
+        #expect(pacer.metrics(at: 100.22).playoutDelayMs < 95.0)
+
+        // Now user taps/clicks after 60 ms static pause -> must drop playout buffer to 0 ms and present with 0 ms hold!
+        pacer.notifyUserInteraction(at: 100.28)
+        let wakeOnTap = pacer.enqueue(frame: 2, ptsUs: 280_000, arrivalTime: 100.29)
+        #expect(wakeOnTap == true)
+        #expect(pacer.metrics(at: 100.29).playoutDelayMs == 0.0)
+        // Must dequeue immediately at exact arrivalTime with 0 ms wait!
+        #expect(pacer.dequeueForVSync(targetPresentationTime: 100.29, vsyncIntervalSec: vsync) == 2)
+
+        // Follow-up interactive drag frame 8.33 ms later also wakes GPU immediately with 0 ms hold!
+        let wakeOnDrag = pacer.enqueue(frame: 3, ptsUs: 288_333, arrivalTime: 100.298)
+        #expect(wakeOnDrag == true)
+        #expect(pacer.dequeueForVSync(targetPresentationTime: 100.298, vsyncIntervalSec: vsync) == 3)
+    }
+
+    @Test("Keyboard Up/Down arrows generate smooth centered capacitive scroll swipes for all apps")
+    func keyboardArrowScrollSwipeGeneration() {
+        let downSteps = TrackpadGestureEngine.keyboardScrollSwipeSteps(direction: .down, largePage: false)
+        #expect(downSteps.count == 11) // 1 DOWN + 9 MOVE + 1 UP
+        #expect(downSteps.first?.action == .down)
+        #expect(downSteps.last?.action == .up)
+        // Down arrow scrolls down / next Reel -> finger swipes UP (y decreases from 0.67 to 0.33)
+        #expect(downSteps.first!.y > 0.60)
+        #expect(downSteps.last!.y < 0.40)
+        for i in 0..<downSteps.count {
+            #expect(downSteps[i].pointerID == TrackpadGestureEngine.keyboardSwipePointerID)
+            #expect(abs(downSteps[i].x - 0.50) < 0.0001)
+            if i > 0 {
+                #expect(downSteps[i].delaySec > downSteps[i - 1].delaySec)
+                #expect(downSteps[i].y <= downSteps[i - 1].y)
+            }
+        }
+
+        let upSteps = TrackpadGestureEngine.keyboardScrollSwipeSteps(direction: .up, largePage: false)
+        #expect(upSteps.first?.action == .down)
+        #expect(upSteps.last?.action == .up)
+        // Up arrow scrolls up / previous Reel -> finger swipes DOWN (y increases from 0.33 to 0.67)
+        #expect(upSteps.first!.y < 0.40)
+        #expect(upSteps.last!.y > 0.60)
+        for i in 1..<upSteps.count {
+            #expect(upSteps[i].y >= upSteps[i - 1].y)
+        }
+    }
+}
