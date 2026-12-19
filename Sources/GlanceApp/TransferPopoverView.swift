@@ -7,7 +7,7 @@ struct TransferPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Quick Transfer", systemImage: "arrow.up.arrow.down.circle.fill")
+                Label(store.tr("Quick Transfer"), systemImage: "arrow.up.arrow.down.circle.fill")
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
@@ -34,14 +34,14 @@ struct TransferPopoverView: View {
             Divider().overlay(Color.white.opacity(0.08))
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("SEND TO \((store.activeDevice?.displayName ?? "ANDROID DEVICE").uppercased())")
+                Text(store.tr("SEND TO {0}", (store.activeDevice?.displayName ?? store.tr("Android Device")).uppercased()))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.45))
 
                 TransferActionButton(
-                    title: "Send Files or Install APK…",
-                    subtitle: "Or drag & drop directly onto the phone",
+                    title: store.tr("Send Files or Install APK…"),
+                    subtitle: store.tr("Or drag & drop directly onto the phone"),
                     symbol: "square.and.arrow.up",
                     accent: Color(red: 0.42, green: 0.76, blue: 1.0)
                 ) {
@@ -50,8 +50,8 @@ struct TransferPopoverView: View {
                 }
 
                 TransferActionButton(
-                    title: "Open Clipboard Link on Phone",
-                    subtitle: "Launches copied URL directly on your phone",
+                    title: store.tr("Open Clipboard Link on Phone"),
+                    subtitle: store.tr("Launches copied URL directly on your phone"),
                     symbol: "link",
                     accent: Color(red: 0.62, green: 0.84, blue: 1.0)
                 ) {
@@ -63,14 +63,14 @@ struct TransferPopoverView: View {
             Divider().overlay(Color.white.opacity(0.08))
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("PULL FROM \((store.activeDevice?.displayName ?? "ANDROID DEVICE").uppercased())")
+                Text(store.tr("PULL FROM {0}", (store.activeDevice?.displayName ?? store.tr("Android Device")).uppercased()))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.45))
 
                 TransferActionButton(
-                    title: "Grab Latest Camera Photo / Video",
-                    subtitle: "Copies photo to clipboard & saves to Downloads",
+                    title: store.tr("Grab Latest Camera Photo / Video"),
+                    subtitle: store.tr("Copies photo to clipboard & saves to Downloads"),
                     symbol: "photo.on.rectangle.angled",
                     accent: Color(red: 0.45, green: 0.88, blue: 0.68)
                 ) {
@@ -79,8 +79,8 @@ struct TransferPopoverView: View {
                 }
 
                 TransferActionButton(
-                    title: "Grab Latest Phone Screenshot",
-                    subtitle: "Pulls newest phone screenshot to Mac",
+                    title: store.tr("Grab Latest Phone Screenshot"),
+                    subtitle: store.tr("Pulls newest phone screenshot to Mac"),
                     symbol: "camera.viewfinder",
                     accent: Color(red: 0.45, green: 0.88, blue: 0.68)
                 ) {
@@ -89,8 +89,8 @@ struct TransferPopoverView: View {
                 }
 
                 TransferActionButton(
-                    title: "Grab Latest Download",
-                    subtitle: "Pulls newest file from phone's Download folder",
+                    title: store.tr("Grab Latest Download"),
+                    subtitle: store.tr("Pulls newest file from phone's Download folder"),
                     symbol: "arrow.down.doc",
                     accent: Color(red: 0.45, green: 0.88, blue: 0.68)
                 ) {
@@ -106,7 +106,7 @@ struct TransferPopoverView: View {
                     store.isShowingTransferPopover = false
                     store.openTransfersFolder()
                 } label: {
-                    Label("Transfers", systemImage: "folder")
+                    Label(store.tr("Transfers"), systemImage: "folder")
                         .font(.system(size: 11.5, weight: .medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -118,7 +118,7 @@ struct TransferPopoverView: View {
                     store.isShowingTransferPopover = false
                     store.openRecordingsFolder()
                 } label: {
-                    Label("Recordings", systemImage: "film")
+                    Label(store.tr("Recordings"), systemImage: "film")
                         .font(.system(size: 11.5, weight: .medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -129,6 +129,7 @@ struct TransferPopoverView: View {
         }
         .padding(14)
         .frame(width: 288)
+        .environment(\.layoutDirection, store.layoutDirection)
         .preferredColorScheme(.dark)
     }
 }

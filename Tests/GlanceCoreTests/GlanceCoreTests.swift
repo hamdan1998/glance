@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import CoreMedia
+import SwiftUI
 @testable import GlanceCore
 
 @Suite("GlanceCore Protocol, Decoder, Pacer & ADB Tests")
@@ -719,5 +720,82 @@ struct GlanceCoreTests {
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_TOUCH            UP") == false)
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_GRIPL2           DOWN") == false)
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_SYN       SYN_REPORT           00000000") == false)
+    }
+
+    @Test("Default language is English, persists through JSON, and decodes legacy settings cleanly")
+    func defaultLanguageIsEnglishAndPersists() throws {
+        var settings = MirrorSettings()
+        #expect(settings.language == .english)
+
+        settings.language = .arabic
+        let encoded = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(MirrorSettings.self, from: encoded)
+        #expect(decoded.language == .arabic)
+
+        // Legacy v1.0.x JSON without a "language" key must default cleanly to .english
+        let legacyJSON = Data("""
+        {
+            "codec": "h264",
+            "pinTopBar": true
+        }
+        """.utf8)
+        let legacyDecoded = try JSONDecoder().decode(MirrorSettings.self, from: legacyJSON)
+        #expect(legacyDecoded.language == .english)
+        #expect(legacyDecoded.codec == .h264)
+        #expect(legacyDecoded.pinTopBar == true)
+    }
+
+    @Test("All 8 supported languages have zero missing or empty localization keys")
+    func allEightLanguagesHaveZeroMissingKeys() {
+        #expect(AppLanguage.allCases.count == 8)
+        #expect(!L10n.allKeys.isEmpty)
+        for lang in AppLanguage.allCases {
+            let missing = L10n.missingKeys(for: lang)
+            #expect(missing.isEmpty, "Missing keys for \(lang.rawValue): \(missing)")
+        }
+    }
+
+    @Test("All non-English translations preserve exact positional placeholders")
+    func allTranslationsPreserveExactPlaceholders() throws {
+        let regex = try NSRegularExpression(pattern: #"\{\d+\}"#)
+        func extractPlaceholders(_ text: String) -> [String] {
+            let nsText = text as NSString
+            let range = NSRange(location: 0, length: nsText.length)
+            return regex.matches(in: text, range: range).map { nsText.substring(with: $0.range) }
+        }
+
+        for lang in AppLanguage.allCases where lang != .english {
+            for key in L10n.allKeys {
+                let translated = L10n.t(key, lang)
+                let keyPlaceholders = extractPlaceholders(key)
+                let valPlaceholders = extractPlaceholders(translated)
+                #expect(
+                    Set(keyPlaceholders) == Set(valPlaceholders),
+                    "Placeholder set mismatch for [\(lang.rawValue)] key \"\(key)\" -> \"\(translated)\""
+                )
+                #expect(
+                    keyPlaceholders.count == valPlaceholders.count,
+                    "Placeholder count mismatch for [\(lang.rawValue)] key \"\(key)\" -> \"\(translated)\""
+                )
+            }
+        }
+    }
+
+    @Test("Arabic uses RTL layout direction while other 7 languages are LTR, and L10n.fmt substitutes args")
+    func arabicIsRTLAndFormattingSubstitutesArgs() {
+        #expect(AppLanguage.arabic.isRTL == true)
+        #expect(AppLanguage.arabic.layoutDirection == .rightToLeft)
+
+        let ltrLanguages = AppLanguage.allCases.filter { $0 != .arabic }
+        #expect(ltrLanguages.count == 7)
+        for lang in ltrLanguages {
+            #expect(lang.isRTL == false)
+            #expect(lang.layoutDirection == .leftToRight)
+        }
+
+        #expect(
+            L10n.fmt("Sending ({0}/{1}) {2}…", .english, ["1", "3", "photo.jpg"]) ==
+                "Sending (1/3) photo.jpg…"
+        )
     }
 }

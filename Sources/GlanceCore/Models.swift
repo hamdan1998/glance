@@ -467,6 +467,7 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
     public var audioVolume: Double = 1.0
     public var windowScale: WindowScalePreset = .doubleXL
     public var titaniumFinish: TitaniumFinish = .frameless
+    public var language: AppLanguage = .english
     public var pinTopBar: Bool = false
     public var stayAwake: Bool = true
     public var lockPhone120Hz: Bool = true
@@ -494,6 +495,7 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
         audioVolume = try c.decodeIfPresent(Double.self, forKey: .audioVolume) ?? 1.0
         windowScale = try c.decodeIfPresent(WindowScalePreset.self, forKey: .windowScale) ?? .doubleXL
         titaniumFinish = try c.decodeIfPresent(TitaniumFinish.self, forKey: .titaniumFinish) ?? .frameless
+        language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .english
         pinTopBar = try c.decodeIfPresent(Bool.self, forKey: .pinTopBar) ?? false
         stayAwake = try c.decodeIfPresent(Bool.self, forKey: .stayAwake) ?? true
         lockPhone120Hz = try c.decodeIfPresent(Bool.self, forKey: .lockPhone120Hz) ?? true

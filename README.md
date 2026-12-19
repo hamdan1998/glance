@@ -15,6 +15,10 @@ A native macOS SwiftUI & Metal app for zero-dependency, 120 Hz frameless screen 
 
 <br />
 
+**English** · [العربية](docs/i18n/README.ar.md) · [Türkçe](docs/i18n/README.tr.md) · [简体中文](docs/i18n/README.zh-CN.md) · [Русский](docs/i18n/README.ru.md) · [Українська](docs/i18n/README.uk.md) · [Español](docs/i18n/README.es.md) · [Deutsch](docs/i18n/README.de.md)
+
+<br />
+
 <img src="docs/images/hero.png" alt="Glance Hero Showcase" width="100%" />
 
 </div>
@@ -28,7 +32,8 @@ A native macOS SwiftUI & Metal app for zero-dependency, 120 Hz frameless screen 
 - **Near-Zero Latency USB-C & Smart Wi-Fi Pacing** — Instant `0 ms` interactive wake on clicks, drags, typing, and scrolling (`latency=1, max-bframes=0, complexity=0`), automatically upgrading slow Wireless Debugging TLS (`~4.5 Mbps`) to high-speed Direct Wi-Fi TCP (`30+ Mbps`).
 - **Native MacBook Audio Forwarding (`Android → Mac`)** — 48 kHz stereo Opus decoding via Apple `AudioToolbox`, adaptive jitter cushion, pitch-imperceptible fractional resampling, and `2.67 ms` CoreAudio HAL tuning. Choose **Mac Only**, **Both**, or **Phone**.
 - **Frameless Edge-to-Edge Floating Window** — Opens borderless by default for any phone, foldable, or tablet aspect ratio across six distinct sizes (`S / M / L / XL / 2XL / 3XL`), with a pinnable top bar (`⌥⌘P`) and full top-edge drag support.
-- **Built-In Productivity Tools** — Offline Apple Vision **Live Screen OCR** (`⇧⌘T`, auto-detects 6-digit 2FA/OTP codes), **Type Mac Clipboard** (`⌥⌘V` to bypass paste-locked banking apps), **Quick App Launcher** (`⌘K`), **Phone Screen Off** (`⌥⌘O`), **Drag-and-Drop Files & `.apk` Installs**, **1-Click Pull Latest Camera Photo**, and **Zero-Reencode MP4 + AAC Screen Recording** (`⇧⌘E`).
+- **Built-In Productivity Tools** — Offline Apple Vision **Live Screen OCR** (`⇧⌘T`, auto-detects 6-digit 2FA/OTP codes), **Type Mac Clipboard** (`⌥⌘V` to bypass paste-locked banking apps), **Quick App Launcher** (`⌘K`), **Phone Screen Off with Auto-Wake on Touch** (`⌥⌘O`), **Drag-and-Drop Files & `.apk` Installs**, **1-Click Pull Latest Camera Photo**, and **Zero-Reencode MP4 + AAC Screen Recording** (`⇧⌘E`).
+- **8 Languages + Full Arabic RTL** — Instant live UI switching across **English, العربية, Türkçe, 简体中文, Русский, Українська, Español, and Deutsch** directly from **Settings → Language** or **Device → Language** — no restart required.
 - **100% Local & Private** — Zero accounts, zero cloud relays, zero telemetry. Everything stays directly between your Android device and your Mac.
 
 <div align="center">
@@ -39,7 +44,7 @@ A native macOS SwiftUI & Metal app for zero-dependency, 120 Hz frameless screen 
 
 ## Download & Install (macOS 14+)
 
-1. Open the **[Releases](../../releases/latest)** page and download **`Glance-v1.0.1-macOS-universal.dmg`** (works natively on both **Apple Silicon M1–M4** and **Intel Macs**).
+1. Open the **[Releases](https://github.com/hamdan1998/glance/releases/latest)** page and download **`Glance-v1.1.0-macOS-universal.dmg`** (works natively on both **Apple Silicon M1–M4** and **Intel Macs**).
 2. Double-click the `.dmg` and drag **Glance** into your **Applications** folder.
 3. Launch **Glance** from Applications or Spotlight.
 
@@ -206,7 +211,7 @@ swift test
 
 - **`Sources/GlanceCore/`** — Pure Swift core framework: `scrcpy v5.1` binary wire protocol, POSIX `TCP_NODELAY` sockets, hardware `VTDecompressionSession` H.264/H.265 NV12 decoder, `CVDisplayLink`-locked zero-copy Metal NV12 + CAS renderer with adaptive `VideoFramePacer`, native CoreAudio `AudioToolbox` Opus/AAC/PCM player with PI drift resampling, axis-locked `TrackpadGestureEngine` + keyboard swipe synthesizer, passthrough `AVAssetWriter` MP4 recorder, and offline Apple Vision OCR.
 - **`Sources/GlanceApp/`** — Native macOS SwiftUI interface: frameless floating window, top-edge draggable window bar, Menu Bar companion, Live Settings, Device Tools, Quick Transfer, App Launcher, Wireless Setup, and About sheet.
-- **`Tests/GlanceCoreTests/`** — 28 unit tests covering binary wire serialization, Annex-B/CoreMedia decoding, Metal shader compilation, trackpad/keyboard gesture physics, Opus decoding & ring-buffer resampling, OTP OCR extraction, and frame pacer jitter/latency guarantees.
+- **`Tests/GlanceCoreTests/`** — Comprehensive unit tests covering binary wire serialization, Annex-B/CoreMedia decoding, Metal shader compilation, trackpad/keyboard gesture physics, Opus decoding & ring-buffer resampling, OTP OCR extraction, frame pacer jitter/latency guarantees, physical touch-wake parsing, and 100% 8-language localization key & placeholder verification.
 
 ---
 

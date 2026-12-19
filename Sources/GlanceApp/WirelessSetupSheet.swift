@@ -27,7 +27,7 @@ struct WirelessSetupSheet: View {
                     Image(systemName: "wifi")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color(red: 0.45, green: 0.78, blue: 1.0))
-                    Text("Wireless Wi-Fi Mirroring")
+                    Text(store.tr("Wireless Wi-Fi Mirroring"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                 }
@@ -49,7 +49,7 @@ struct WirelessSetupSheet: View {
 
             Picker("", selection: $selectedTab) {
                 ForEach(SetupTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
+                    Text(store.tr(tab.rawValue)).tag(tab)
                 }
             }
             .pickerStyle(.segmented)
@@ -87,6 +87,7 @@ struct WirelessSetupSheet: View {
         }
         .frame(width: 430, height: 470)
         .background(Color(red: 0.06, green: 0.065, blue: 0.08))
+        .environment(\.layoutDirection, store.layoutDirection)
         .preferredColorScheme(.dark)
         .onAppear {
             if store.readyUSBDevice == nil {
@@ -101,7 +102,7 @@ struct WirelessSetupSheet: View {
 
     private var usbHandoffContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("The fastest way to go wireless. Plug in your Android device once via USB-C on the same Wi-Fi network — Glance enables wireless mode, saves your device's IP, and lets you unplug the cable.")
+            Text(store.tr("The fastest way to go wireless. Plug in your Android device once via USB-C on the same Wi-Fi network — Glance enables wireless mode, saves your device's IP, and lets you unplug the cable."))
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.68))
                 .fixedSize(horizontal: false, vertical: true)
@@ -118,7 +119,7 @@ struct WirelessSetupSheet: View {
                             Text(usb.displayName)
                                 .font(.system(size: 13.5, weight: .semibold))
                                 .foregroundStyle(.white)
-                            Text("USB-C connected (\(usb.serial))")
+                            Text(store.tr("USB-C connected ({0})", usb.serial))
                                 .font(.system(size: 11))
                                 .foregroundStyle(.white.opacity(0.55))
                         }
@@ -135,7 +136,7 @@ struct WirelessSetupSheet: View {
                                 Image(systemName: "wifi")
                                     .font(.system(size: 12, weight: .semibold))
                             }
-                            Text(isWorking ? "Enabling Wireless Mode…" : "Enable Wireless & Mirror Now")
+                            Text(isWorking ? store.tr("Enabling Wireless Mode…") : store.tr("Enable Wireless & Mirror Now"))
                                 .font(.system(size: 13, weight: .semibold))
                         }
                         .frame(maxWidth: .infinity)
@@ -164,10 +165,10 @@ struct WirelessSetupSheet: View {
                     Image(systemName: "cable.connector.horizontal")
                         .font(.system(size: 26))
                         .foregroundStyle(.white.opacity(0.4))
-                    Text("No USB-C device detected")
+                    Text(store.tr("No USB-C device detected"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
-                    Text("Plug in your Android phone with a USB-C cable, or switch to the Cable-Free Pairing tab to pair directly over Wi-Fi.")
+                    Text(store.tr("Plug in your Android phone with a USB-C cable, or switch to the Cable-Free Pairing tab to pair directly over Wi-Fi."))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.white.opacity(0.52))
                         .multilineTextAlignment(.center)
@@ -187,7 +188,7 @@ struct WirelessSetupSheet: View {
 
     private var cableFreeContent: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("On your Android device (Android 11+), open Settings → Developer options → Wireless debugging (make sure both devices are on the same Wi-Fi).")
+            Text(store.tr("On your Android device (Android 11+), open Settings → Developer options → Wireless debugging (make sure both devices are on the same Wi-Fi)."))
                 .font(.system(size: 11.5))
                 .foregroundStyle(.white.opacity(0.65))
                 .fixedSize(horizontal: false, vertical: true)
@@ -195,9 +196,9 @@ struct WirelessSetupSheet: View {
             // Auto-detected mDNS endpoints if available
             if !store.mdnsServices.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("AUTO-DETECTED ON WI-FI")
+                    Text(store.tr("AUTO-DETECTED ON WI-FI"))
                         .font(.system(size: 10, weight: .semibold))
-                        .tracking(0.8)
+                        .tracking(store.settings.language.isRTL ? 0 : 0.8)
                         .foregroundStyle(.white.opacity(0.45))
 
                     ForEach(store.mdnsServices) { svc in
@@ -212,14 +213,15 @@ struct WirelessSetupSheet: View {
                                 Circle()
                                     .fill(svc.kind == .pairing ? Color.orange : Color.green)
                                     .frame(width: 7, height: 7)
-                                Text(svc.kind == .pairing ? "Pairing Port" : "Connect Port")
+                                Text(svc.kind == .pairing ? store.tr("Pairing Port") : store.tr("Connect Port"))
                                     .font(.system(size: 11.5, weight: .semibold))
                                     .foregroundStyle(.white)
                                 Text(svc.address)
                                     .font(.system(size: 11, design: .monospaced))
                                     .foregroundStyle(.white.opacity(0.6))
+                                    .environment(\.layoutDirection, .leftToRight)
                                 Spacer()
-                                Text("Use")
+                                Text(store.tr("Use"))
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(Color(red: 0.48, green: 0.78, blue: 1.0))
                             }
@@ -234,25 +236,27 @@ struct WirelessSetupSheet: View {
 
             // Step A: Pair with 6-digit code (first time only)
             VStack(alignment: .leading, spacing: 8) {
-                Text("STEP 1 — PAIR ONCE (TAP 'PAIR DEVICE WITH PAIRING CODE')")
+                Text(store.tr("STEP 1 — PAIR ONCE (TAP 'PAIR DEVICE WITH PAIRING CODE')"))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.7)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.7)
                     .foregroundStyle(.white.opacity(0.45))
 
                 HStack(spacing: 8) {
-                    TextField("Pairing IP:Port (e.g. 192.168.1.42:37123)", text: $pairingAddress)
+                    TextField(store.tr("Pairing IP:Port (e.g. 192.168.1.42:37123)"), text: $pairingAddress)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12, design: .monospaced))
-                    TextField("6-digit code", text: $pairingCode)
+                        .environment(\.layoutDirection, .leftToRight)
+                    TextField(store.tr("6-digit code"), text: $pairingCode)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12, design: .monospaced))
+                        .environment(\.layoutDirection, .leftToRight)
                         .frame(width: 112)
                 }
 
                 Button {
                     runPairing()
                 } label: {
-                    Text(isWorking ? "Pairing…" : "Pair Device")
+                    Text(isWorking ? store.tr("Pairing…") : store.tr("Pair Device"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -267,20 +271,21 @@ struct WirelessSetupSheet: View {
 
             // Step B: Connect using Wireless Debugging IP:Port
             VStack(alignment: .leading, spacing: 8) {
-                Text("STEP 2 — CONNECT & MIRROR (IP ADDRESS & PORT ON MAIN SCREEN)")
+                Text(store.tr("STEP 2 — CONNECT & MIRROR (IP ADDRESS & PORT ON MAIN SCREEN)"))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.7)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.7)
                     .foregroundStyle(.white.opacity(0.45))
 
                 HStack(spacing: 8) {
-                    TextField("Connect IP:Port (e.g. 192.168.1.42:41327)", text: $connectAddress)
+                    TextField(store.tr("Connect IP:Port (e.g. 192.168.1.42:41327)"), text: $connectAddress)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12, design: .monospaced))
+                        .environment(\.layoutDirection, .leftToRight)
 
                     Button {
                         runDirectConnect()
                     } label: {
-                        Text("Mirror")
+                        Text(store.tr("Mirror"))
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 16)
@@ -332,7 +337,7 @@ struct WirelessSetupSheet: View {
             do {
                 try await store.pairWirelessDevice(pairingAddress: pairingAddress, pairingCode: pairingCode)
                 isError = false
-                statusMessage = "Paired successfully! Now enter the main IP & Port in Step 2 (or click an auto-detected Connect Port above) to mirror."
+                statusMessage = store.tr("Paired successfully! Now enter the main IP & Port in Step 2 (or click an auto-detected Connect Port above) to mirror.")
                 prefillFromMDNS()
             } catch {
                 isError = true
@@ -348,7 +353,7 @@ struct WirelessSetupSheet: View {
         Task {
             defer { isWorking = false }
             do {
-                try await store.connectWirelessAddress(connectAddress, displayName: "Android Device", startMirroring: true)
+                try await store.connectWirelessAddress(connectAddress, displayName: store.tr("Android Device"), startMirroring: true)
                 dismiss()
             } catch {
                 isError = true

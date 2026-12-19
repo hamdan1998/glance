@@ -16,7 +16,7 @@ struct AppLauncherPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Label("Launch App", systemImage: "square.grid.2x2.fill")
+                Label(store.tr("Launch App"), systemImage: "square.grid.2x2.fill")
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
@@ -32,14 +32,14 @@ struct AppLauncherPopoverView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .help("Refresh Installed Apps")
+                .help(store.tr("Refresh Installed Apps"))
             }
 
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 11.5))
                     .foregroundStyle(.white.opacity(0.45))
-                TextField("Filter apps on \(store.activeDevice?.displayName ?? "device")…", text: $searchQuery)
+                TextField(store.tr("Filter apps on {0}…", store.activeDevice?.displayName ?? store.tr("Android Device")), text: $searchQuery)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .onSubmit {
@@ -68,7 +68,7 @@ struct AppLauncherPopoverView: View {
             if store.isLoadingApps && store.installedApps.isEmpty {
                 VStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Loading apps from device…")
+                    Text(store.tr("Loading apps from device…"))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.white.opacity(0.6))
                 }
@@ -79,7 +79,7 @@ struct AppLauncherPopoverView: View {
                     Image(systemName: "app.dashed")
                         .font(.system(size: 20))
                         .foregroundStyle(.white.opacity(0.35))
-                    Text(searchQuery.isEmpty ? "No launchable apps found" : "No apps matching \"\(searchQuery)\"")
+                    Text(searchQuery.isEmpty ? store.tr("No launchable apps found") : store.tr("No apps matching \"{0}\"", searchQuery))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.white.opacity(0.55))
                 }
@@ -100,6 +100,7 @@ struct AppLauncherPopoverView: View {
         }
         .padding(14)
         .frame(width: 286)
+        .environment(\.layoutDirection, store.layoutDirection)
         .preferredColorScheme(.dark)
         .onAppear {
             Task { await store.loadInstalledApps(forceRefresh: false) }

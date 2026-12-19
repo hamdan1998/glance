@@ -105,10 +105,10 @@ struct DeviceFrameView: View {
                     Image(systemName: "arrow.down.doc.fill")
                         .font(.system(size: 30, weight: .semibold))
                         .foregroundStyle(Color(red: 0.55, green: 0.86, blue: 1.0))
-                    Text("Drop to Send to \(store.activeDevice?.displayName ?? "Android Device")")
+                    Text(store.tr("Drop to Send to {0}", store.activeDevice?.displayName ?? store.tr("Android Device")))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("Photos index in Gallery · APKs install directly")
+                    Text(store.tr("Photos index in Gallery · APKs install directly"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.78))
                 }
@@ -116,6 +116,7 @@ struct DeviceFrameView: View {
                 .padding(.vertical, 14)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
+            .environment(\.layoutDirection, store.layoutDirection)
             .allowsHitTesting(false)
             .transition(.opacity)
         }
@@ -183,19 +184,21 @@ struct DeviceFrameView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "moon.fill")
                             .font(.system(size: 9, weight: .semibold))
-                        Text(store.settings.wakeScreenOnPhysicalTouch ? "Phone Display Off · Touch phone to wake" : "Phone Display Off")
+                        Text(store.settings.wakeScreenOnPhysicalTouch ? store.tr("Phone Display Off · Touch phone to wake") : store.tr("Phone Display Off"))
                             .font(.system(size: 10, weight: .medium))
                     }
                     .foregroundStyle(.white.opacity(0.82))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(.ultraThinMaterial, in: Capsule())
+                    .environment(\.layoutDirection, store.layoutDirection)
                     .padding(.bottom, 14)
                 }
                 .allowsHitTesting(false)
                 .transition(.opacity)
             }
         }
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private var cameraDot: some View {
@@ -227,7 +230,7 @@ struct DeviceFrameView: View {
                     VStack(spacing: 1) {
                         HardwareSideButton(
                             color: finish.buttonColor,
-                            helpText: "Volume Up",
+                            helpText: store.tr("Volume Up"),
                             orientation: .vertical,
                             length: 36
                         ) {
@@ -235,7 +238,7 @@ struct DeviceFrameView: View {
                         }
                         HardwareSideButton(
                             color: finish.buttonColor,
-                            helpText: "Volume Down",
+                            helpText: store.tr("Volume Down"),
                             orientation: .vertical,
                             length: 36
                         ) {
@@ -247,7 +250,7 @@ struct DeviceFrameView: View {
 
                     HardwareSideButton(
                         color: finish.buttonColor,
-                        helpText: "Side / Power Button",
+                        helpText: store.tr("Side / Power Button"),
                         orientation: .vertical,
                         length: 42
                     ) {
@@ -268,7 +271,7 @@ struct DeviceFrameView: View {
                     HStack(spacing: 1) {
                         HardwareSideButton(
                             color: finish.buttonColor,
-                            helpText: "Volume Up",
+                            helpText: store.tr("Volume Up"),
                             orientation: .horizontal,
                             length: 36
                         ) {
@@ -276,7 +279,7 @@ struct DeviceFrameView: View {
                         }
                         HardwareSideButton(
                             color: finish.buttonColor,
-                            helpText: "Volume Down",
+                            helpText: store.tr("Volume Down"),
                             orientation: .horizontal,
                             length: 36
                         ) {
@@ -288,7 +291,7 @@ struct DeviceFrameView: View {
 
                     HardwareSideButton(
                         color: finish.buttonColor,
-                        helpText: "Side / Power Button",
+                        helpText: store.tr("Side / Power Button"),
                         orientation: .horizontal,
                         length: 42
                     ) {

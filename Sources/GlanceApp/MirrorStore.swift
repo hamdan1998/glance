@@ -120,6 +120,25 @@ public final class MirrorStore {
         devices.first(where: { $0.transport == .usb && $0.state.isReady })
     }
 
+    public var layoutDirection: LayoutDirection {
+        settings.language.layoutDirection
+    }
+
+    public func tr(_ key: String) -> String {
+        L10n.t(key, settings.language)
+    }
+
+    public func tr(_ key: String, _ args: String...) -> String {
+        L10n.fmt(key, settings.language, args)
+    }
+
+    public func localizedTransportDetail(for device: AndroidDevice) -> String {
+        switch device.transport {
+        case .usb: return "USB-C"
+        case .wifi: return tr(device.isMDNSWireless ? "Wi-Fi TLS" : "Wi-Fi Fast")
+        }
+    }
+
     public init() {
         self.settings = Self.loadSettings()
         self.savedWiFiDevices = Self.loadSavedWiFi()
@@ -179,11 +198,11 @@ public final class MirrorStore {
 
     public func connect(to device: AndroidDevice) async {
         guard let adb else {
-            connectionState = .error(toolError ?? "ADB tools unavailable.")
+            connectionState = .error(toolError ?? tr("ADB tools unavailable."))
             return
         }
         guard device.state.isReady else {
-            connectionState = .error(device.state.statusText)
+            connectionState = .error(tr(device.state.statusText))
             return
         }
 
@@ -197,7 +216,7 @@ public final class MirrorStore {
         // cable-free before starting the stream so Wi-Fi mirroring gets 6× bandwidth with zero extra clicks!
         var targetDevice = device
         if device.transport == .wifi && device.isMDNSWireless {
-            connectionState = .connecting(deviceName: device.displayName, step: "Boosting Wi-Fi to High-Speed Direct mode…")
+            connectionState = .connecting(deviceName: device.displayName, step: tr("Boosting Wi-Fi to High-Speed Direct mode…"))
             if let upgraded = try? await adb.switchUSBDeviceToWiFi(serial: device.serial, port: 5555) {
                 let saved = SavedWiFiDevice(host: upgraded.host, port: upgraded.port, displayName: device.displayName)
                 rememberWiFiDevice(saved)
@@ -213,7 +232,7 @@ public final class MirrorStore {
             }
         }
 
-        connectionState = .connecting(deviceName: targetDevice.displayName, step: "Initializing…")
+        connectionState = .connecting(deviceName: targetDevice.displayName, step: tr("Initializing…"))
 
         let session = ScrcpySession(
             device: targetDevice,
@@ -241,7 +260,7 @@ public final class MirrorStore {
 
     public func connectSavedWiFi(_ saved: SavedWiFiDevice) async {
         guard let adb else { return }
-        connectionState = .connecting(deviceName: saved.displayName, step: "Connecting over Wi-Fi (\(saved.address))…")
+        connectionState = .connecting(deviceName: saved.displayName, step: tr("Connecting over Wi-Fi ({0})…", saved.address))
         do {
             try await adb.connectWiFi(address: saved.address)
             let direct = AndroidDevice(
@@ -288,7 +307,7 @@ public final class MirrorStore {
         autoReconnectTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 400_000_000)
             guard !Task.isCancelled, let self, self.activeDevice?.serial == device.serial else { return }
-            self.showToast("Applying stream settings…", symbol: "bolt.fill")
+            self.showToast(self.tr("Applying stream settings…"), symbol: "bolt.fill")
             await self.connect(to: device)
         }
     }
@@ -297,7 +316,7 @@ public final class MirrorStore {
     public func boostSlowWiFiToDirectTCP(device: AndroidDevice) async {
         do {
             _ = try await switchUSBToWiFi(sourceDevice: device, autoMirrorAfter: true)
-            showToast("Boosted to High-Speed Direct Wi-Fi (6×)", symbol: "bolt.fill")
+            showToast(tr("Boosted to High-Speed Direct Wi-Fi (6×)"), symbol: "bolt.fill")
         } catch {
             showToast(error.localizedDescription, symbol: "exclamationmark.triangle.fill")
         }
@@ -312,17 +331,17 @@ public final class MirrorStore {
 
     public func zoomIn() {
         settings.windowScale = settings.windowScale.nextLarger()
-        showToast("Size: \(settings.windowScale.label)", symbol: "arrow.up.left.and.arrow.down.right")
+        showToast(tr("Size: {0}", settings.windowScale.label), symbol: "arrow.up.left.and.arrow.down.right")
     }
 
     public func zoomOut() {
         settings.windowScale = settings.windowScale.nextSmaller()
-        showToast("Size: \(settings.windowScale.label)", symbol: "arrow.down.right.and.arrow.up.left")
+        showToast(tr("Size: {0}", settings.windowScale.label), symbol: "arrow.down.right.and.arrow.up.left")
     }
 
     public func cycleWindowSize() {
         settings.windowScale = settings.windowScale.cycled()
-        showToast("Size: \(settings.windowScale.label)", symbol: "rectangle.expand.vertical")
+        showToast(tr("Size: {0}", settings.windowScale.label), symbol: "rectangle.expand.vertical")
     }
 
     public func resetWindowSize() {
@@ -344,10 +363,10 @@ public final class MirrorStore {
 
     public func switchUSBToWiFi(sourceDevice: AndroidDevice? = nil, autoMirrorAfter: Bool = true) async throws -> SavedWiFiDevice {
         guard let adb else {
-            throw ADBError.wirelessConnectFailed("ADB tools unavailable")
+            throw ADBError.wirelessConnectFailed(tr("ADB tools unavailable."))
         }
         guard let target = sourceDevice ?? activeDevice ?? readyUSBDevice else {
-            throw ADBError.wirelessConnectFailed("Connect your Android device with a USB-C cable first.")
+            throw ADBError.wirelessConnectFailed(tr("Connect your Android device with a USB-C cable first."))
         }
 
         isSwitchingToWiFi = true
@@ -356,7 +375,7 @@ public final class MirrorStore {
         let wasMirroring = connectionState.isMirroring
         if wasMirroring {
             stopSessionInternal(markManual: false)
-            connectionState = .connecting(deviceName: target.displayName, step: "Switching \(target.displayName) to Wi-Fi mode…")
+            connectionState = .connecting(deviceName: target.displayName, step: tr("Switching {0} to Wi-Fi mode…", target.displayName))
         }
 
         let result = try await adb.switchUSBDeviceToWiFi(serial: target.serial, port: 5555)
@@ -372,10 +391,10 @@ public final class MirrorStore {
                 marketName: target.displayName
             )
             await connect(to: wifiDevice)
-            showToast("Connected over Wi-Fi — you can unplug USB-C", symbol: "wifi")
+            showToast(tr("Connected over Wi-Fi — you can unplug USB-C"), symbol: "wifi")
         } else {
             await refreshDevices(silent: true)
-            showToast("Wireless ready at \(result.address)", symbol: "wifi")
+            showToast(tr("Wireless ready at {0}", result.address), symbol: "wifi")
         }
 
         return saved
@@ -384,21 +403,22 @@ public final class MirrorStore {
     // MARK: - Cable-Free Android 15/17 Wireless Pairing & Direct Connect
 
     public func pairWirelessDevice(pairingAddress: String, pairingCode: String) async throws {
-        guard let adb else { throw ADBError.wirelessPairFailed("ADB unavailable") }
+        guard let adb else { throw ADBError.wirelessPairFailed(tr("ADB tools unavailable.")) }
         try await adb.pairWiFi(address: pairingAddress, pairingCode: pairingCode)
         await refreshDevices(silent: true)
-        showToast("Paired with Android device!", symbol: "checkmark.seal.fill")
+        showToast(tr("Paired with Android device!"), symbol: "checkmark.seal.fill")
     }
 
-    public func connectWirelessAddress(_ address: String, displayName: String = "Android Device", startMirroring: Bool = true) async throws {
-        guard let adb else { throw ADBError.wirelessConnectFailed("ADB unavailable") }
+    public func connectWirelessAddress(_ address: String, displayName: String? = nil, startMirroring: Bool = true) async throws {
+        guard let adb else { throw ADBError.wirelessConnectFailed(tr("ADB tools unavailable.")) }
+        let resolvedName = displayName ?? tr("Android Device")
         let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalized = trimmed.contains(":") ? trimmed : "\(trimmed):5555"
         try await adb.connectWiFi(address: normalized)
-        rememberWiFiAddress(normalized, displayName: displayName)
+        rememberWiFiAddress(normalized, displayName: resolvedName)
 
         if startMirroring {
-            let direct = AndroidDevice(serial: normalized, state: .device, transport: .wifi, marketName: displayName)
+            let direct = AndroidDevice(serial: normalized, state: .device, transport: .wifi, marketName: resolvedName)
             await connect(to: direct)
         } else {
             await refreshDevices(silent: true)
@@ -422,8 +442,8 @@ public final class MirrorStore {
         updatePhysicalTouchWakeMonitor()
         showToast(
             isPhoneScreenOff
-                ? (settings.wakeScreenOnPhysicalTouch ? "Phone display off · touch phone to wake" : "Phone display turned off")
-                : "Phone display turned on",
+                ? (settings.wakeScreenOnPhysicalTouch ? tr("Phone display off · touch phone to wake") : tr("Phone display turned off"))
+                : tr("Phone display turned on"),
             symbol: isPhoneScreenOff ? "moon.fill" : "sun.max.fill"
         )
     }
@@ -449,7 +469,7 @@ public final class MirrorStore {
         isPhoneScreenOff = false
         physicalTouchWakeMonitor.stop()
         session.setDisplayPower(on: true)
-        showToast("Phone display woke on touch", symbol: "hand.tap.fill")
+        showToast(tr("Phone display woke on touch"), symbol: "hand.tap.fill")
     }
 
     public func toggleAudioMute() {
@@ -457,7 +477,7 @@ public final class MirrorStore {
         isAudioMuted.toggle()
         session.setAudioMuted(isAudioMuted)
         showToast(
-            isAudioMuted ? "Mac audio muted" : "Mac audio unmuted",
+            isAudioMuted ? tr("Mac audio muted") : tr("Mac audio unmuted"),
             symbol: isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
         )
     }
@@ -467,7 +487,7 @@ public final class MirrorStore {
     public func copyTextFromScreenOCR() async {
         guard connectionState.isMirroring else { return }
         guard let cgImage = metalRenderer.snapshotCGImage() else {
-            showToast("No video frame ready yet", symbol: "exclamationmark.triangle")
+            showToast(tr("No video frame ready yet"), symbol: "exclamationmark.triangle")
             return
         }
         isRunningOCR = true
@@ -479,28 +499,31 @@ public final class MirrorStore {
                 let pb = NSPasteboard.general
                 pb.clearContents()
                 pb.setString(otp, forType: .string)
-                showToast("Copied 2FA code: \(otp)", symbol: "key.fill")
+                showToast(tr("Copied 2FA code: {0}", otp), symbol: "key.fill")
             } else if !result.fullText.isEmpty {
                 let pb = NSPasteboard.general
                 pb.clearContents()
                 pb.setString(result.fullText, forType: .string)
-                showToast("Copied \(result.lineCount) line\(result.lineCount == 1 ? "" : "s") from screen", symbol: "text.viewfinder")
+                let msg = result.lineCount == 1
+                    ? tr("Copied {0} line from screen", "\(result.lineCount)")
+                    : tr("Copied {0} lines from screen", "\(result.lineCount)")
+                showToast(msg, symbol: "text.viewfinder")
             } else {
-                showToast("No readable text found on screen", symbol: "text.viewfinder")
+                showToast(tr("No readable text found on screen"), symbol: "text.viewfinder")
             }
         } catch {
-            showToast("OCR failed: \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill")
+            showToast(tr("OCR failed: {0}", error.localizedDescription), symbol: "exclamationmark.triangle.fill")
         }
     }
 
     public func typeMacClipboardToPhone() {
         guard let session = activeSession else { return }
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
-            showToast("Mac clipboard is empty", symbol: "keyboard")
+            showToast(tr("Mac clipboard is empty"), symbol: "keyboard")
             return
         }
         session.sendText(text)
-        showToast("Typed clipboard onto device", symbol: "keyboard.fill")
+        showToast(tr("Typed clipboard onto device"), symbol: "keyboard.fill")
     }
 
     public func refreshPhoneQuickStates() async {
@@ -516,7 +539,7 @@ public final class MirrorStore {
         guard let adb, let dev = activeDevice else { return }
         isPhoneDarkMode = enabled
         await adb.setDarkMode(serial: dev.serial, enabled: enabled)
-        showToast(enabled ? "Android Dark Mode enabled" : "Android Light Mode enabled", symbol: enabled ? "moon.stars.fill" : "sun.max.fill")
+        showToast(enabled ? tr("Android Dark Mode enabled") : tr("Android Light Mode enabled"), symbol: enabled ? "moon.stars.fill" : "sun.max.fill")
     }
 
     public func setPhoneShowTouches(_ enabled: Bool) async {
@@ -524,7 +547,7 @@ public final class MirrorStore {
         isPhoneShowTouches = enabled
         didEnablePhoneShowTouches = enabled
         await adb.setShowTouches(serial: dev.serial, enabled: enabled)
-        showToast(enabled ? "Touch taps visible on phone" : "Touch taps hidden", symbol: "hand.tap.fill")
+        showToast(enabled ? tr("Touch taps visible on phone") : tr("Touch taps hidden"), symbol: "hand.tap.fill")
     }
 
     public func loadInstalledApps(forceRefresh: Bool = false) async {
@@ -539,14 +562,14 @@ public final class MirrorStore {
             self.installedApps = apps
             self.cachedAppsSerial = dev.serial
         } catch {
-            showToast("Could not load apps: \(error.localizedDescription)", symbol: "exclamationmark.triangle.fill")
+            showToast(tr("Could not load apps: {0}", error.localizedDescription), symbol: "exclamationmark.triangle.fill")
         }
     }
 
     public func launchApp(_ app: AndroidInstalledApp) {
         guard let session = activeSession else { return }
         session.startApp(app.packageName)
-        showToast("Opening \(app.name)…", symbol: "app.badge.checkmark")
+        showToast(tr("Opening {0}…", app.name), symbol: "app.badge.checkmark")
     }
 
     // MARK: - Zero-Reencode MP4 Screen Recording
@@ -558,10 +581,10 @@ public final class MirrorStore {
             isRecording = false
             recordingElapsedSeconds = 0
             if let savedURL = await session.stopRecording() {
-                showToast("Saved \(savedURL.lastPathComponent)", symbol: "film.fill")
+                showToast(tr("Saved {0}", savedURL.lastPathComponent), symbol: "film.fill")
                 NSWorkspace.shared.activateFileViewerSelecting([savedURL])
             } else {
-                showToast("Recording stopped", symbol: "stop.circle")
+                showToast(tr("Recording stopped"), symbol: "stop.circle")
             }
             return
         }
@@ -579,7 +602,7 @@ public final class MirrorStore {
             try session.startRecording(to: url)
             isRecording = true
             recordingElapsedSeconds = 0
-            showToast("Recording MP4\(settings.audioMode.forwardsToMac ? " + Audio" : "")…", symbol: "record.circle.fill")
+            showToast(settings.audioMode.forwardsToMac ? tr("Recording MP4 + Audio…") : tr("Recording MP4…"), symbol: "record.circle.fill")
 
             recordingTimerTask?.cancel()
             recordingTimerTask = Task { [weak self] in
@@ -601,8 +624,8 @@ public final class MirrorStore {
         panel.allowsMultipleSelection = true
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
-        panel.prompt = "Send to Device"
-        panel.message = "Select photos, videos, documents, or APK files to send to your Android device."
+        panel.prompt = tr("Send to Device")
+        panel.message = tr("Select photos, videos, documents, or APK files to send to your Android device.")
         if panel.runModal() == .OK, !panel.urls.isEmpty {
             Task { await sendFiles(panel.urls) }
         }
@@ -610,7 +633,7 @@ public final class MirrorStore {
 
     public func sendFiles(_ urls: [URL]) async {
         guard let adb, let device = activeDevice ?? readyUSBDevice ?? devices.first(where: { $0.state.isReady }) else {
-            showToast("Connect an Android device first", symbol: "exclamationmark.triangle.fill")
+            showToast(tr("Connect an Android device first"), symbol: "exclamationmark.triangle.fill")
             return
         }
         guard !urls.isEmpty else { return }
@@ -629,7 +652,7 @@ public final class MirrorStore {
             let name = url.lastPathComponent
             let ext = url.pathExtension.lowercased()
             if ext == "apk" {
-                transferStatusText = "Installing \(name)…"
+                transferStatusText = tr("Installing {0}…", name)
                 do {
                     try await adb.installAPK(serial: device.serial, apkURL: url)
                     installedAPKs += 1
@@ -637,7 +660,9 @@ public final class MirrorStore {
                     lastError = error.localizedDescription
                 }
             } else {
-                transferStatusText = urls.count > 1 ? "Sending (\(index + 1)/\(urls.count)) \(name)…" : "Sending \(name)…"
+                transferStatusText = urls.count > 1
+                    ? tr("Sending ({0}/{1}) {2}…", "\(index + 1)", "\(urls.count)", name)
+                    : tr("Sending {0}…", name)
                 do {
                     let remotePath = try await adb.pushFileToDevice(serial: device.serial, localURL: url)
                     activeSession?.scanRemoteFile(remotePath)
@@ -651,20 +676,27 @@ public final class MirrorStore {
         if let lastError, sentCount == 0 && installedAPKs == 0 {
             showToast(lastError, symbol: "exclamationmark.triangle.fill")
         } else if installedAPKs > 0 && sentCount == 0 {
-            showToast(installedAPKs == 1 ? "Installed APK on \(device.displayName)" : "Installed \(installedAPKs) APKs", symbol: "checkmark.seal.fill")
+            showToast(
+                installedAPKs == 1
+                    ? tr("Installed APK on {0}", device.displayName)
+                    : tr("Installed {0} APKs", "\(installedAPKs)"),
+                symbol: "checkmark.seal.fill"
+            )
         } else if sentCount > 0 {
-            let label = sentCount == 1 ? "Sent \(urls.first?.lastPathComponent ?? "file") to \(device.displayName)" : "Sent \(sentCount) files to \(device.displayName)"
+            let label = sentCount == 1
+                ? tr("Sent {0} to {1}", urls.first?.lastPathComponent ?? "file", device.displayName)
+                : tr("Sent {0} files to {1}", "\(sentCount)", device.displayName)
             showToast(label, symbol: "arrow.up.circle.fill")
         }
     }
 
     public func pullLatestFromPhone(_ source: ADBService.PhoneMediaSource) async {
         guard let adb, let device = activeDevice ?? devices.first(where: { $0.state.isReady }) else {
-            showToast("Connect an Android device first", symbol: "exclamationmark.triangle.fill")
+            showToast(tr("Connect an Android device first"), symbol: "exclamationmark.triangle.fill")
             return
         }
         isTransferringFiles = true
-        transferStatusText = "Pulling latest from \(source.rawValue)…"
+        transferStatusText = tr("Pulling latest from {0}…", tr(source.rawValue))
         defer {
             isTransferringFiles = false
             transferStatusText = nil
@@ -681,9 +713,9 @@ public final class MirrorStore {
                 let pb = NSPasteboard.general
                 pb.clearContents()
                 pb.writeObjects([img])
-                showToast("Pulled & copied \(localURL.lastPathComponent)", symbol: "photo.fill")
+                showToast(tr("Pulled & copied {0}", localURL.lastPathComponent), symbol: "photo.fill")
             } else {
-                showToast("Saved \(localURL.lastPathComponent)", symbol: "arrow.down.circle.fill")
+                showToast(tr("Saved {0}", localURL.lastPathComponent), symbol: "arrow.down.circle.fill")
             }
             NSWorkspace.shared.activateFileViewerSelecting([localURL])
         } catch {
@@ -694,12 +726,12 @@ public final class MirrorStore {
     public func openMacClipboardURLOnPhone() async {
         guard let adb, let device = activeDevice ?? devices.first(where: { $0.state.isReady }) else { return }
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
-            showToast("Copy an http/https link on Mac first", symbol: "link")
+            showToast(tr("Copy an http/https link on Mac first"), symbol: "link")
             return
         }
         do {
             try await adb.openURLOnDevice(serial: device.serial, urlString: text)
-            showToast("Opened link on \(device.displayName)", symbol: "link.circle.fill")
+            showToast(tr("Opened link on {0}", device.displayName), symbol: "link.circle.fill")
         } catch {
             showToast(error.localizedDescription, symbol: "exclamationmark.triangle.fill")
         }
@@ -752,7 +784,7 @@ public final class MirrorStore {
                 pb.clearContents()
                 pb.writeObjects([image])
             }
-            showToast("Screenshot saved & copied", symbol: "camera.fill")
+            showToast(tr("Screenshot saved & copied"), symbol: "camera.fill")
         } catch {
             showToast(error.localizedDescription, symbol: "exclamationmark.triangle.fill")
         }
@@ -761,12 +793,12 @@ public final class MirrorStore {
     public func pasteMacClipboardToPhone() {
         guard let session = activeSession else { return }
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
-            showToast("Mac clipboard is empty", symbol: "doc.on.clipboard")
+            showToast(tr("Mac clipboard is empty"), symbol: "doc.on.clipboard")
             return
         }
         lastSyncedClipboardText = text
         session.setClipboard(text, paste: true)
-        showToast("Pasted to \(activeDevice?.displayName ?? "device")", symbol: "doc.on.clipboard.fill")
+        showToast(tr("Pasted to {0}", activeDevice?.displayName ?? tr("Android Device")), symbol: "doc.on.clipboard.fill")
     }
 
     public func showToast(_ message: String, symbol: String = "checkmark.circle.fill") {
@@ -979,7 +1011,7 @@ extension MirrorStore: ScrcpySessionDelegate {
             let pb = NSPasteboard.general
             pb.clearContents()
             pb.setString(text, forType: .string)
-            self.showToast("Copied from \(self.activeDevice?.displayName ?? "device")", symbol: "doc.on.clipboard")
+            self.showToast(self.tr("Copied from {0}", self.activeDevice?.displayName ?? self.tr("Android Device")), symbol: "doc.on.clipboard")
         }
     }
 
@@ -997,7 +1029,7 @@ extension MirrorStore: ScrcpySessionDelegate {
             self.batteryStatus = nil
             self.metalRenderer.clear()
             if let error {
-                self.connectionState = .error("Mirroring ended: \(error.localizedDescription)")
+                self.connectionState = .error(self.tr("Mirroring ended: {0}", error.localizedDescription))
             } else {
                 self.connectionState = .idle
             }

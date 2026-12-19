@@ -88,7 +88,7 @@ public final class ScrcpySession: @unchecked Sendable {
             isWireless: device.transport == .wifi,
             mode: settings.videoPacingMode
         )
-        notifyStep("Preparing \(device.displayName)…")
+        notifyStep(L10n.fmt("Preparing {0}…", settings.language, [device.displayName]))
         try await adb.pushScrcpyServer(serial: device.serial)
 
         // Optionally lock Samsung One UI LTPO panel at 120 Hz so the phone stops dipping
@@ -111,16 +111,16 @@ public final class ScrcpySession: @unchecked Sendable {
             self.localPort = port
         }
 
-        notifyStep("Opening low-latency tunnel…")
+        notifyStep(L10n.t("Opening low-latency tunnel…", settings.language))
         try await adb.forwardPort(serial: device.serial, localPort: port, abstractSocketName: socketName)
 
-        notifyStep("Launching 120Hz hardware encoder…")
+        notifyStep(L10n.t("Launching 120Hz hardware encoder…", settings.language))
         let proc = try spawnServerProcess(scidHex: scidHex)
         stateLock.withLock {
             self.serverProcess = proc
         }
 
-        notifyStep("Establishing video & audio stream…")
+        notifyStep(L10n.t("Establishing video & audio stream…", settings.language))
         let audioRequested = settings.audioMode.forwardsToMac
         let (vSock, aSock, cSock) = try await connectSocketsWithRetry(port: port, process: proc, expectAudio: audioRequested)
 

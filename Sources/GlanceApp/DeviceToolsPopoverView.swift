@@ -5,13 +5,13 @@ struct DeviceToolsPopoverView: View {
     @Bindable var store: MirrorStore
 
     private var deviceName: String {
-        store.activeDevice?.displayName ?? "Android Device"
+        store.activeDevice?.displayName ?? store.tr("Android Device")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Device Tools", systemImage: "wand.and.stars")
+                Label(store.tr("Device Tools"), systemImage: "wand.and.stars")
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
@@ -25,14 +25,14 @@ struct DeviceToolsPopoverView: View {
 
             // Smart Text & Screen Intelligence
             VStack(alignment: .leading, spacing: 6) {
-                Text("SCREEN & CLIPBOARD INTELLIGENCE")
+                Text(store.tr("SCREEN & CLIPBOARD INTELLIGENCE"))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.45))
 
                 ToolActionRow(
-                    title: "Copy Text from Screen (Live OCR)",
-                    subtitle: "Extracts visible text & 2FA codes offline (⇧⌘T)",
+                    title: store.tr("Copy Text from Screen (Live OCR)"),
+                    subtitle: store.tr("Extracts visible text & 2FA codes offline (⇧⌘T)"),
                     symbol: "text.viewfinder",
                     accent: Color(red: 0.45, green: 0.82, blue: 1.0),
                     isBusy: store.isRunningOCR
@@ -42,8 +42,8 @@ struct DeviceToolsPopoverView: View {
                 }
 
                 ToolActionRow(
-                    title: "Type Mac Clipboard on Phone",
-                    subtitle: "Works in apps that block Paste (⌥⌘V)",
+                    title: store.tr("Type Mac Clipboard on Phone"),
+                    subtitle: store.tr("Works in apps that block Paste (⌥⌘V)"),
                     symbol: "keyboard",
                     accent: Color(red: 0.65, green: 0.78, blue: 1.0)
                 ) {
@@ -56,19 +56,19 @@ struct DeviceToolsPopoverView: View {
 
             // Quick Panels & Display Controls
             VStack(alignment: .leading, spacing: 8) {
-                Text("QUICK CONTROLS")
+                Text(store.tr("QUICK CONTROLS"))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.45))
 
                 HStack(spacing: 6) {
-                    CompactToolChip(title: "Notifications", symbol: "bell.badge") {
+                    CompactToolChip(title: store.tr("Notifications"), symbol: "bell.badge") {
                         store.activeSession?.expandNotifications()
                     }
-                    CompactToolChip(title: "Quick Settings", symbol: "switch.2") {
+                    CompactToolChip(title: store.tr("Quick Settings"), symbol: "switch.2") {
                         store.activeSession?.expandQuickSettings()
                     }
-                    CompactToolChip(title: "Collapse", symbol: "chevron.up") {
+                    CompactToolChip(title: store.tr("Collapse"), symbol: "chevron.up") {
                         store.activeSession?.collapsePanels()
                     }
                 }
@@ -78,7 +78,7 @@ struct DeviceToolsPopoverView: View {
                         get: { store.isPhoneDarkMode },
                         set: { enabled in Task { await store.setPhoneDarkMode(enabled) } }
                     )) {
-                        Label("Android Dark Mode", systemImage: store.isPhoneDarkMode ? "moon.stars.fill" : "sun.max")
+                        Label(store.tr("Android Dark Mode"), systemImage: store.isPhoneDarkMode ? "moon.stars.fill" : "sun.max")
                             .font(.system(size: 11.5))
                     }
 
@@ -86,7 +86,7 @@ struct DeviceToolsPopoverView: View {
                         get: { store.isPhoneShowTouches },
                         set: { enabled in Task { await store.setPhoneShowTouches(enabled) } }
                     )) {
-                        Label("Show Touch Taps (Demos / Recording)", systemImage: "hand.tap")
+                        Label(store.tr("Show Touch Taps (Demos / Recording)"), systemImage: "hand.tap")
                             .font(.system(size: 11.5))
                     }
                 }
@@ -98,34 +98,34 @@ struct DeviceToolsPopoverView: View {
 
             // Media & Hardware Keys (works even when the phone display is off!)
             VStack(alignment: .leading, spacing: 8) {
-                Text("MEDIA & HARDWARE KEYS")
+                Text(store.tr("MEDIA & HARDWARE KEYS"))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.45))
 
                 HStack(spacing: 6) {
-                    CompactToolChip(title: "Prev", symbol: "backward.fill") {
+                    CompactToolChip(title: store.tr("Prev"), symbol: "backward.fill") {
                         store.activeSession?.sendMediaPrevious()
                     }
-                    CompactToolChip(title: "Play/Pause", symbol: "playpause.fill") {
+                    CompactToolChip(title: store.tr("Play/Pause"), symbol: "playpause.fill") {
                         store.activeSession?.sendMediaPlayPause()
                     }
-                    CompactToolChip(title: "Next", symbol: "forward.fill") {
+                    CompactToolChip(title: store.tr("Next"), symbol: "forward.fill") {
                         store.activeSession?.sendMediaNext()
                     }
                 }
 
                 HStack(spacing: 6) {
-                    CompactToolChip(title: "Vol −", symbol: "speaker.wave.1") {
+                    CompactToolChip(title: store.tr("Vol −"), symbol: "speaker.wave.1") {
                         store.activeSession?.sendVolumeDown()
                     }
-                    CompactToolChip(title: "Vol +", symbol: "speaker.wave.3") {
+                    CompactToolChip(title: store.tr("Vol +"), symbol: "speaker.wave.3") {
                         store.activeSession?.sendVolumeUp()
                     }
-                    CompactToolChip(title: "Mute", symbol: "speaker.slash") {
+                    CompactToolChip(title: store.tr("Mute"), symbol: "speaker.slash") {
                         store.activeSession?.sendVolumeMute()
                     }
-                    CompactToolChip(title: "Power", symbol: "power") {
+                    CompactToolChip(title: store.tr("Power"), symbol: "power") {
                         store.activeSession?.sendPower()
                     }
                 }
@@ -133,6 +133,7 @@ struct DeviceToolsPopoverView: View {
         }
         .padding(14)
         .frame(width: 296)
+        .environment(\.layoutDirection, store.layoutDirection)
         .preferredColorScheme(.dark)
         .onAppear {
             Task { await store.refreshPhoneQuickStates() }

@@ -31,7 +31,7 @@ struct MenuBarView: View {
                 Button {
                     bringMirrorWindowToFront()
                 } label: {
-                    Text("Open")
+                    Text(store.tr("Open"))
                         .font(.system(size: 11, weight: .semibold))
                 }
                 .buttonStyle(.bordered)
@@ -45,7 +45,7 @@ struct MenuBarView: View {
                 VStack(spacing: 4) {
                     if store.settings.audioMode.forwardsToMac {
                         MenuActionRow(
-                            title: store.isAudioMuted ? "Unmute MacBook Audio" : "Mute MacBook Audio",
+                            title: store.isAudioMuted ? store.tr("Unmute MacBook Audio") : store.tr("Mute MacBook Audio"),
                             symbol: store.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
                         ) {
                             store.toggleAudioMute()
@@ -53,72 +53,72 @@ struct MenuBarView: View {
                     }
 
                     MenuActionRow(
-                        title: store.isRecording ? "Stop Recording MP4" : "Record Screen to MP4",
+                        title: store.isRecording ? store.tr("Stop Recording MP4") : store.tr("Record Screen to MP4"),
                         symbol: store.isRecording ? "stop.circle.fill" : "record.circle",
                         isDestructive: store.isRecording
                     ) {
                         Task { await store.toggleRecording() }
                     }
 
-                    MenuActionRow(title: "Copy Screen Text / 2FA (Live OCR)", symbol: "text.viewfinder") {
+                    MenuActionRow(title: store.tr("Copy Screen Text / 2FA (Live OCR)"), symbol: "text.viewfinder") {
                         Task { await store.copyTextFromScreenOCR() }
                     }
 
-                    MenuActionRow(title: "Send Files / APK to Device…", symbol: "square.and.arrow.up") {
+                    MenuActionRow(title: store.tr("Send Files / APK to Device…"), symbol: "square.and.arrow.up") {
                         bringMirrorWindowToFront()
                         store.presentFilePickerAndSend()
                     }
 
-                    MenuActionRow(title: "Grab Latest Camera Photo", symbol: "photo.on.rectangle.angled") {
+                    MenuActionRow(title: store.tr("Grab Latest Camera Photo"), symbol: "photo.on.rectangle.angled") {
                         Task { await store.pullLatestFromPhone(.latestCameraPhoto) }
                     }
 
                     MenuActionRow(
-                        title: store.isPhoneScreenOff ? "Turn Phone Screen On" : "Turn Phone Screen Off",
+                        title: store.isPhoneScreenOff ? store.tr("Turn Phone Screen On") : store.tr("Turn Phone Screen Off"),
                         symbol: store.isPhoneScreenOff ? "sun.max" : "moon.fill"
                     ) {
                         store.togglePhoneScreenPower()
                     }
 
                     if active.transport == .usb {
-                        MenuActionRow(title: "Switch to Wireless Wi-Fi", symbol: "wifi") {
+                        MenuActionRow(title: store.tr("Switch to Wireless Wi-Fi"), symbol: "wifi") {
                             bringMirrorWindowToFront()
                             Task { _ = try? await store.switchUSBToWiFi(sourceDevice: active, autoMirrorAfter: true) }
                         }
                     }
 
-                    MenuActionRow(title: "Capture Screenshot", symbol: "camera") {
+                    MenuActionRow(title: store.tr("Capture Screenshot"), symbol: "camera") {
                         Task { await store.takeScreenshot() }
                     }
 
                     MenuActionRow(
-                        title: store.settings.pinTopBar ? "Unpin Top Bar (Auto-Hide)" : "Pin Top Bar & FPS Visible",
+                        title: store.settings.pinTopBar ? store.tr("Unpin Top Bar (Auto-Hide)") : store.tr("Pin Top Bar & FPS Visible"),
                         symbol: "menubar.rectangle"
                     ) {
                         store.settings.pinTopBar.toggle()
                     }
 
                     MenuActionRow(
-                        title: store.settings.alwaysOnTop ? "Unpin from Top" : "Pin Window on Top",
+                        title: store.settings.alwaysOnTop ? store.tr("Unpin from Top") : store.tr("Pin Window on Top"),
                         symbol: store.settings.alwaysOnTop ? "pin.slash" : "pin"
                     ) {
                         store.settings.alwaysOnTop.toggle()
                     }
 
-                    MenuActionRow(title: "Disconnect", symbol: "xmark.circle", isDestructive: true) {
+                    MenuActionRow(title: store.tr("Disconnect"), symbol: "xmark.circle", isDestructive: true) {
                         store.disconnect()
                     }
                 }
             } else {
                 // Quick-connect list for detected & saved devices
                 if !store.devices.isEmpty {
-                    Text("Detected Devices")
+                    Text(store.tr("Detected Devices"))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.secondary)
 
                     ForEach(store.devices) { device in
                         MenuActionRow(
-                            title: "\(device.displayName) (\(device.transport.label))",
+                            title: "\(device.displayName) (\(store.localizedTransportDetail(for: device)))",
                             symbol: device.transport.symbolName
                         ) {
                             bringMirrorWindowToFront()
@@ -129,7 +129,7 @@ struct MenuBarView: View {
                 }
 
                 if !store.savedWiFiDevices.isEmpty {
-                    Text("Saved Wi-Fi")
+                    Text(store.tr("Saved Wi-Fi"))
                         .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .padding(.top, 2)
@@ -143,7 +143,7 @@ struct MenuBarView: View {
                 }
 
                 if store.devices.isEmpty && store.savedWiFiDevices.isEmpty {
-                    Text("Plug in any Android device via USB-C or pair over Wi-Fi.")
+                    Text(store.tr("Plug in any Android device via USB-C or pair over Wi-Fi."))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 2)
@@ -151,30 +151,31 @@ struct MenuBarView: View {
 
                 Divider()
 
-                MenuActionRow(title: "Wireless Wi-Fi Setup…", symbol: "dot.radiowaves.left.and.right") {
+                MenuActionRow(title: store.tr("Wireless Wi-Fi Setup…"), symbol: "dot.radiowaves.left.and.right") {
                     bringMirrorWindowToFront()
                     store.isShowingWirelessSheet = true
                 }
 
-                MenuActionRow(title: "Refresh Devices", symbol: "arrow.clockwise") {
+                MenuActionRow(title: store.tr("Refresh Devices"), symbol: "arrow.clockwise") {
                     Task { await store.refreshDevices(silent: false) }
                 }
             }
 
             Divider()
 
-            MenuActionRow(title: "About Glance…", symbol: "info.circle") {
+            MenuActionRow(title: store.tr("About Glance…"), symbol: "info.circle") {
                 bringMirrorWindowToFront()
                 store.isShowingAboutSheet = true
             }
 
-            MenuActionRow(title: "Quit Glance", symbol: "power") {
+            MenuActionRow(title: store.tr("Quit Glance"), symbol: "power") {
                 store.disconnect()
                 NSApplication.shared.terminate(nil)
             }
         }
         .padding(12)
         .frame(width: 264)
+        .environment(\.layoutDirection, store.layoutDirection)
     }
 
     private var statusColor: Color {
@@ -190,13 +191,19 @@ struct MenuBarView: View {
         switch store.connectionState {
         case .mirroring(let dev, _, _):
             let fpsText = store.metrics.fps >= 1 ? " · \(Int(round(store.metrics.fps))) fps" : ""
-            return "\(dev.displayName) (\(dev.transport.label))\(fpsText)"
+            return "\(dev.displayName) (\(store.localizedTransportDetail(for: dev)))\(fpsText)"
         case .connecting(let name, _):
-            return "Connecting to \(name)…"
+            return store.tr("Connecting to {0}…", name)
         case .error:
-            return "Disconnected"
+            return store.tr("Disconnected")
         case .idle:
-            return store.devices.isEmpty ? "No phone connected" : "\(store.devices.count) device ready"
+            if store.devices.isEmpty {
+                return store.tr("No phone connected")
+            } else if store.devices.count == 1 {
+                return store.tr("{0} device ready", "1")
+            } else {
+                return store.tr("{0} devices ready", "\(store.devices.count)")
+            }
         }
     }
 

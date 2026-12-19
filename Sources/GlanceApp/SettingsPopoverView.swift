@@ -7,12 +7,12 @@ struct SettingsPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Text("Mirror Settings")
+                Text(store.tr("Mirror Settings"))
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(.white)
                 Spacer()
                 if store.activeDevice != nil {
-                    Text("Live Auto-Apply")
+                    Text(store.tr("Live Auto-Apply"))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(.green.opacity(0.85))
                 }
@@ -20,11 +20,27 @@ struct SettingsPopoverView: View {
 
             Divider().overlay(Color.white.opacity(0.08))
 
+            HStack {
+                Label(store.tr("Language"), systemImage: "globe")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Picker("", selection: $store.settings.language) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(lang.nativeName).tag(lang)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 152)
+            }
+
+            Divider().overlay(Color.white.opacity(0.08))
+
             // Frame Finish + Window Size
             VStack(alignment: .leading, spacing: 8) {
-                Text("FRAME STYLE & SIZE")
+                Text(store.tr("FRAME STYLE & SIZE"))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.45))
 
                 HStack(spacing: 10) {
@@ -53,18 +69,18 @@ struct SettingsPopoverView: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .help(finish.rawValue)
+                        .help(store.tr(finish.rawValue))
                     }
                     Spacer()
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
-                        Text("Phone Size")
+                        Text(store.tr("Phone Size"))
                             .font(.system(size: 12))
                             .foregroundStyle(.white.opacity(0.85))
                         Spacer()
-                        Text(store.settings.windowScale.usesFullDisplayHeight ? "Full Display Height" : (store.settings.windowScale.isEdgeToEdge ? "Edge-to-Edge" : store.settings.windowScale.label))
+                        Text(store.settings.windowScale.usesFullDisplayHeight ? store.tr("Full Display Height") : (store.settings.windowScale.isEdgeToEdge ? store.tr("Edge-to-Edge") : store.settings.windowScale.label))
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(Color(red: 0.48, green: 0.78, blue: 1.0))
                     }
@@ -75,6 +91,7 @@ struct SettingsPopoverView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -83,19 +100,19 @@ struct SettingsPopoverView: View {
 
             // Stream Quality & Codec
             VStack(alignment: .leading, spacing: 8) {
-                Text("LOW-LATENCY STREAM")
+                Text(store.tr("LOW-LATENCY STREAM"))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.45))
 
                 HStack {
-                    Text("Codec")
+                    Text(store.tr("Codec"))
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
                     Picker("", selection: $store.settings.codec) {
                         ForEach(VideoCodecChoice.allCases) { c in
-                            Text(c.label).tag(c)
+                            Text(store.tr(c.label)).tag(c)
                         }
                     }
                     .labelsHidden()
@@ -103,13 +120,13 @@ struct SettingsPopoverView: View {
                 }
 
                 HStack {
-                    Text("Resolution")
+                    Text(store.tr("Resolution"))
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
                     Picker("", selection: $store.settings.resolution) {
                         ForEach(ResolutionPreset.allCases) { preset in
-                            Text(preset.label).tag(preset)
+                            Text(store.tr(preset.label)).tag(preset)
                         }
                     }
                     .labelsHidden()
@@ -117,7 +134,7 @@ struct SettingsPopoverView: View {
                 }
 
                 HStack {
-                    Text("Target FPS")
+                    Text(store.tr("Target FPS"))
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
@@ -128,11 +145,12 @@ struct SettingsPopoverView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(width: 152)
                 }
 
                 HStack {
-                    Text("Bitrate")
+                    Text(store.tr("Bitrate"))
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
@@ -143,18 +161,19 @@ struct SettingsPopoverView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    .environment(\.layoutDirection, .leftToRight)
                     .frame(width: 152)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("Video Pacing")
+                        Text(store.tr("Video Pacing"))
                             .font(.system(size: 12))
                             .foregroundStyle(.white.opacity(0.85))
                         Spacer()
                         Picker("", selection: $store.settings.videoPacingMode) {
                             ForEach(VideoPacingMode.allCases) { mode in
-                                Text(mode.rawValue).tag(mode)
+                                Text(store.tr(mode.rawValue)).tag(mode)
                             }
                         }
                         .labelsHidden()
@@ -171,19 +190,19 @@ struct SettingsPopoverView: View {
 
             // Audio Forwarding (Android -> Mac)
             VStack(alignment: .leading, spacing: 8) {
-                Text("MACBOOK AUDIO FORWARDING")
+                Text(store.tr("MACBOOK AUDIO FORWARDING"))
                     .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.45))
 
                 HStack {
-                    Text("Audio Output")
+                    Text(store.tr("Audio Output"))
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
                     Picker("", selection: $store.settings.audioMode) {
                         ForEach(AudioRoutingMode.allCases) { mode in
-                            Text(mode.shortLabel).tag(mode)
+                            Text(store.tr(mode.shortLabel)).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -193,7 +212,7 @@ struct SettingsPopoverView: View {
 
                 if store.settings.audioMode.forwardsToMac {
                     HStack {
-                        Text("Audio Codec")
+                        Text(store.tr("Audio Codec"))
                             .font(.system(size: 12))
                             .foregroundStyle(.white.opacity(0.85))
                         Spacer()
@@ -208,13 +227,13 @@ struct SettingsPopoverView: View {
                     }
 
                     HStack {
-                        Text("Sync Buffer")
+                        Text(store.tr("Sync Buffer"))
                             .font(.system(size: 12))
                             .foregroundStyle(.white.opacity(0.85))
                         Spacer()
                         Picker("", selection: $store.settings.audioLatency) {
                             ForEach(AudioLatencyPreset.allCases) { preset in
-                                Text(preset.rawValue).tag(preset)
+                                Text(store.tr(preset.rawValue)).tag(preset)
                             }
                         }
                         .labelsHidden()
@@ -238,18 +257,18 @@ struct SettingsPopoverView: View {
 
             // Behavior Toggles
             VStack(alignment: .leading, spacing: 7) {
-                Toggle("Pin top bar & FPS always visible", isOn: $store.settings.pinTopBar)
-                Toggle("Lock high refresh rate (120 Hz)", isOn: $store.settings.lockPhone120Hz)
-                Toggle("Auto-connect on USB-C plug-in", isOn: $store.settings.autoConnectUSB)
-                Toggle("Keep phone awake while mirroring", isOn: $store.settings.stayAwake)
-                Toggle("Turn phone screen off on connect", isOn: $store.settings.turnScreenOffOnStart)
-                Toggle("Wake phone display on physical touch", isOn: $store.settings.wakeScreenOnPhysicalTouch)
-                Toggle("Lock & sleep phone on disconnect", isOn: $store.settings.powerOffOnClose)
-                Toggle("Two-way clipboard sync", isOn: $store.settings.clipboardAutosync)
-                Toggle("Float window above other apps", isOn: $store.settings.alwaysOnTop)
-                Toggle("Show touch feedback dot", isOn: $store.settings.showTouchIndicator)
+                Toggle(store.tr("Pin top bar & FPS always visible"), isOn: $store.settings.pinTopBar)
+                Toggle(store.tr("Lock high refresh rate (120 Hz)"), isOn: $store.settings.lockPhone120Hz)
+                Toggle(store.tr("Auto-connect on USB-C plug-in"), isOn: $store.settings.autoConnectUSB)
+                Toggle(store.tr("Keep phone awake while mirroring"), isOn: $store.settings.stayAwake)
+                Toggle(store.tr("Turn phone screen off on connect"), isOn: $store.settings.turnScreenOffOnStart)
+                Toggle(store.tr("Wake phone display on physical touch"), isOn: $store.settings.wakeScreenOnPhysicalTouch)
+                Toggle(store.tr("Lock & sleep phone on disconnect"), isOn: $store.settings.powerOffOnClose)
+                Toggle(store.tr("Two-way clipboard sync"), isOn: $store.settings.clipboardAutosync)
+                Toggle(store.tr("Float window above other apps"), isOn: $store.settings.alwaysOnTop)
+                Toggle(store.tr("Show touch feedback dot"), isOn: $store.settings.showTouchIndicator)
                 if store.settings.titaniumFinish != .frameless {
-                    Toggle("Show camera cutout", isOn: $store.settings.showCameraCutout)
+                    Toggle(store.tr("Show camera cutout"), isOn: $store.settings.showCameraCutout)
                 }
             }
             .toggleStyle(.switch)
@@ -258,17 +277,18 @@ struct SettingsPopoverView: View {
         }
         .padding(16)
         .frame(width: 312)
+        .environment(\.layoutDirection, store.layoutDirection)
         .preferredColorScheme(.dark)
     }
 
     private var pacingHint: String {
         switch store.settings.videoPacingMode {
         case .direct:
-            return "Raw 0 ms buffer at all times (lowest possible latency)"
+            return store.tr("Raw 0 ms buffer at all times (lowest possible latency)")
         case .balanced:
-            return "0 ms while interacting · smooth pacing for videos"
+            return store.tr("0 ms while interacting · smooth pacing for videos")
         case .silky:
-            return "Extra Wi-Fi smoothing buffer for uninterrupted video"
+            return store.tr("Extra Wi-Fi smoothing buffer for uninterrupted video")
         }
     }
 }

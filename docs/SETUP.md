@@ -8,9 +8,11 @@ This guide covers every step to get **Glance** running smoothly on macOS 14+ wit
 
 ![macOS Install Guide](images/guide-4-macos-install.png)
 
-1. Download **`Glance-v1.0.1-macOS-universal.dmg`** from the GitHub Releases page.
+1. Download **`Glance-v1.1.0-macOS-universal.dmg`** from the GitHub Releases page.
 2. Open the `.dmg` file and drag **`Glance.app`** into **`Applications`**.
 3. Eject the disk image and open **Glance** from Applications or Spotlight.
+
+> **Tip — Instant Language Switching:** Glance supports 8 in-app languages (English, العربية with native RTL layout, Türkçe, 简体中文, Русский, Українська, Español, and Deutsch). Switch anytime with zero restart via **Settings → Language** or the **Device → Language** menu.
 
 ### Clearing the macOS First-Launch Gatekeeper Notice
 Because Glance is an independent open-source app distributed outside the Mac App Store (without a paid Apple Developer ID notarization certificate), macOS flags downloaded `.app` bundles with `com.apple.quarantine` on first launch.

@@ -1,9 +1,11 @@
 import SwiftUI
 import AppKit
+import GlanceCore
 
 /// Clean native About sheet for Glance displaying version, architecture, open-source license,
 /// and attributions for bundled open-source tools (scrcpy & Android SDK Platform Tools).
 struct AboutGlanceView: View {
+    let store: MirrorStore
     @Environment(\.dismiss) private var dismiss
 
     private var appVersion: String {
@@ -47,10 +49,10 @@ struct AboutGlanceView: View {
                 Text("Glance")
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
-                Text("Version \(appVersion) (\(buildNumber)) · \(architectureLabel)")
+                Text(store.tr("Version {0} ({1}) · {2}", appVersion, buildNumber, architectureLabel))
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.55))
-                Text("Your Android, natively on Mac.")
+                Text(store.tr("Your Android, natively on Mac."))
                     .font(.system(size: 12.5))
                     .foregroundStyle(.white.opacity(0.76))
                     .padding(.top, 2)
@@ -58,29 +60,29 @@ struct AboutGlanceView: View {
 
             HStack(spacing: 6) {
                 capabilityPill("120 Hz Metal NV12")
-                capabilityPill("Opus Audio")
-                capabilityPill("Offline OCR")
+                capabilityPill(store.tr("Opus Audio"))
+                capabilityPill(store.tr("Offline OCR"))
             }
 
             Divider().overlay(Color.white.opacity(0.08))
 
             VStack(alignment: .leading, spacing: 7) {
-                Text("OPEN SOURCE & CREDITS")
+                Text(store.tr("OPEN SOURCE & CREDITS"))
                     .font(.system(size: 9.5, weight: .semibold))
-                    .tracking(0.8)
+                    .tracking(store.settings.language.isRTL ? 0 : 0.8)
                     .foregroundStyle(.white.opacity(0.42))
 
                 creditRow(
                     title: "Glance",
-                    detail: "Released under the MIT License"
+                    detail: store.tr("Released under the MIT License")
                 )
                 creditRow(
                     title: "scrcpy-server v5.1 (Genymobile)",
-                    detail: "Apache License 2.0 · High-speed Android capture & control protocol"
+                    detail: store.tr("Apache License 2.0 · High-speed Android capture & control protocol")
                 )
                 creditRow(
                     title: "Android SDK Platform Tools (adb)",
-                    detail: "Apache License 2.0 · Google LLC"
+                    detail: store.tr("Apache License 2.0 · Google LLC")
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,7 +91,7 @@ struct AboutGlanceView: View {
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
 
             HStack(spacing: 8) {
-                Button("Close") {
+                Button(store.tr("Close")) {
                     dismiss()
                 }
                 .buttonStyle(.plain)
@@ -103,6 +105,7 @@ struct AboutGlanceView: View {
         .padding(20)
         .frame(width: 370)
         .background(Color(red: 0.055, green: 0.062, blue: 0.082))
+        .environment(\.layoutDirection, store.layoutDirection)
         .preferredColorScheme(.dark)
     }
 

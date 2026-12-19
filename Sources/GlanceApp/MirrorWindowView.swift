@@ -54,11 +54,14 @@ struct MirrorWindowView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .environment(\.layoutDirection, store.layoutDirection)
         .sheet(isPresented: $store.isShowingWirelessSheet) {
             WirelessSetupSheet(store: store)
+                .environment(\.layoutDirection, store.layoutDirection)
         }
         .sheet(isPresented: $store.isShowingAboutSheet) {
-            AboutGlanceView()
+            AboutGlanceView(store: store)
+                .environment(\.layoutDirection, store.layoutDirection)
         }
         .background(
             WindowBridgeView(store: store) { win in
@@ -94,7 +97,7 @@ struct MirrorWindowView: View {
                     WindowDragHandle()
                         .frame(maxWidth: .infinity)
                         .frame(height: Self.topDragZoneHeight)
-                        .help("Press and hold to move window")
+                        .help(store.tr("Press and hold to move window"))
 
                     VStack(spacing: 3) {
                         if isTopPinned {
@@ -105,6 +108,7 @@ struct MirrorWindowView: View {
 
                         ZStack {
                             DeviceFrameView(store: store)
+                                .environment(\.layoutDirection, .leftToRight)
                                 .frame(
                                     maxWidth: max(200, geo.size.width - edgeMargin * 2),
                                     maxHeight: max(260, geo.size.height - Self.topDragZoneHeight - (isTopPinned ? Self.topChromeStripHeight + 6 : 4))
@@ -163,7 +167,7 @@ struct MirrorWindowView: View {
                     WindowDragHandle()
                         .frame(maxWidth: .infinity)
                         .frame(height: Self.topDragZoneHeight)
-                        .help("Press and hold to move window")
+                        .help(store.tr("Press and hold to move window"))
 
                     VStack(spacing: 3) {
                         ZStack {
@@ -185,6 +189,7 @@ struct MirrorWindowView: View {
                         .animation(.spring(response: 0.22, dampingFraction: 0.88), value: isTopVisible)
 
                         DeviceFrameView(store: store)
+                            .environment(\.layoutDirection, .leftToRight)
                             .frame(maxWidth: phoneMaxW, maxHeight: phoneMaxH)
 
                         ZStack {
@@ -225,8 +230,9 @@ struct MirrorWindowView: View {
                 onClose: { store.disconnect() },
                 onMinimize: { hostWindow?.miniaturize(nil) },
                 onZoom: { store.cycleWindowSize() },
-                closeHelp: "Disconnect Mirroring",
-                zoomHelp: "Cycle Phone Size (S / M / L / XL / 2XL / 3XL)"
+                closeHelp: store.tr("Disconnect Mirroring"),
+                minimizeHelp: store.tr("Minimize"),
+                zoomHelp: store.tr("Cycle Phone Size (S / M / L / XL / 2XL / 3XL)")
             )
 
             // Center draggable status pill (drag here or above to reposition the window)
@@ -278,7 +284,7 @@ struct MirrorWindowView: View {
                 if store.settings.audioMode.forwardsToMac {
                     ToolbarIconButton(
                         symbol: store.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                        help: store.isAudioMuted ? "Unmute MacBook Audio (⇧⌘M)" : "Mute MacBook Audio (⇧⌘M)",
+                        help: store.isAudioMuted ? store.tr("Unmute MacBook Audio (⇧⌘M)") : store.tr("Mute MacBook Audio (⇧⌘M)"),
                         isActive: !store.isAudioMuted
                     ) {
                         store.toggleAudioMute()
@@ -287,7 +293,7 @@ struct MirrorWindowView: View {
 
                 ToolbarIconButton(
                     symbol: store.isRecording ? "stop.circle.fill" : "record.circle",
-                    help: store.isRecording ? "Stop Recording MP4 (⇧⌘E)" : "Record Screen + Audio to MP4 (⇧⌘E)",
+                    help: store.isRecording ? store.tr("Stop Recording MP4 (⇧⌘E)") : store.tr("Record Screen + Audio to MP4 (⇧⌘E)"),
                     isDestructive: store.isRecording
                 ) {
                     Task { await store.toggleRecording() }
@@ -295,7 +301,7 @@ struct MirrorWindowView: View {
 
                 ToolbarIconButton(
                     symbol: "arrow.up.arrow.down.circle",
-                    help: "Send / Pull Files & Links (⇧⌘U)",
+                    help: store.tr("Send / Pull Files & Links (⇧⌘U)"),
                     isActive: store.isShowingTransferPopover,
                     isSpinning: store.isTransferringFiles
                 ) {
@@ -303,11 +309,12 @@ struct MirrorWindowView: View {
                 }
                 .popover(isPresented: $store.isShowingTransferPopover, arrowEdge: .bottom) {
                     TransferPopoverView(store: store)
+                        .environment(\.layoutDirection, store.layoutDirection)
                 }
 
                 ToolbarIconButton(
                     symbol: "wand.and.stars",
-                    help: "Device Tools — Live OCR, Dark Mode, Media & Controls",
+                    help: store.tr("Device Tools — Live OCR, Dark Mode, Media & Controls"),
                     isActive: store.isShowingToolsPopover,
                     isSpinning: store.isRunningOCR
                 ) {
@@ -315,12 +322,13 @@ struct MirrorWindowView: View {
                 }
                 .popover(isPresented: $store.isShowingToolsPopover, arrowEdge: .bottom) {
                     DeviceToolsPopoverView(store: store)
+                        .environment(\.layoutDirection, store.layoutDirection)
                 }
 
                 if device.transport == .usb {
                     ToolbarIconButton(
                         symbol: "wifi",
-                        help: "Switch to Wireless Wi-Fi Mode",
+                        help: store.tr("Switch to Wireless Wi-Fi Mode"),
                         isSpinning: store.isSwitchingToWiFi
                     ) {
                         Task {
@@ -334,7 +342,7 @@ struct MirrorWindowView: View {
                 } else if device.isMDNSWireless {
                     ToolbarIconButton(
                         symbol: "bolt.fill",
-                        help: "Boost to High-Speed Direct Wi-Fi (6× faster than TLS)",
+                        help: store.tr("Boost to High-Speed Direct Wi-Fi (6× faster than TLS)"),
                         isActive: true,
                         isSpinning: store.isSwitchingToWiFi
                     ) {
@@ -344,7 +352,7 @@ struct MirrorWindowView: View {
 
                 ToolbarIconButton(
                     symbol: store.isPhoneScreenOff ? "moon.fill" : "sun.max",
-                    help: store.isPhoneScreenOff ? "Turn Phone Screen On (⌥⌘O)" : "Turn Phone Screen Off (⌥⌘O)",
+                    help: store.isPhoneScreenOff ? store.tr("Turn Phone Screen On (⌥⌘O)") : store.tr("Turn Phone Screen Off (⌥⌘O)"),
                     isActive: store.isPhoneScreenOff
                 ) {
                     store.togglePhoneScreenPower()
@@ -352,19 +360,19 @@ struct MirrorWindowView: View {
 
                 ToolbarIconButton(
                     symbol: store.settings.pinTopBar ? "menubar.dock.rectangle.badge.record" : "menubar.rectangle",
-                    help: store.settings.pinTopBar ? "Unpin Top Bar (Auto-Hide) (⌥⌘P)" : "Pin Top Bar & FPS Always Visible (⌥⌘P)",
+                    help: store.settings.pinTopBar ? store.tr("Unpin Top Bar (Auto-Hide) (⌥⌘P)") : store.tr("Pin Top Bar & FPS Always Visible (⌥⌘P)"),
                     isActive: store.settings.pinTopBar
                 ) {
                     store.settings.pinTopBar.toggle()
                     store.showToast(
-                        store.settings.pinTopBar ? "Top bar & FPS pinned visible" : "Top bar set to auto-hide",
+                        store.settings.pinTopBar ? store.tr("Top bar & FPS pinned visible") : store.tr("Top bar set to auto-hide"),
                         symbol: store.settings.pinTopBar ? "menubar.rectangle" : "eye.slash"
                     )
                 }
 
                 ToolbarIconButton(
                     symbol: store.settings.alwaysOnTop ? "pin.fill" : "pin",
-                    help: "Float Window Above Other Apps",
+                    help: store.tr("Float Window Above Other Apps"),
                     isActive: store.settings.alwaysOnTop
                 ) {
                     store.settings.alwaysOnTop.toggle()
@@ -372,15 +380,17 @@ struct MirrorWindowView: View {
 
                 ToolbarIconButton(
                     symbol: "slider.horizontal.3",
-                    help: "Stream, Audio & Frame Settings"
+                    help: store.tr("Stream, Audio & Frame Settings")
                 ) {
                     store.isShowingSettingsPopover.toggle()
                 }
                 .popover(isPresented: $store.isShowingSettingsPopover, arrowEdge: .bottom) {
                     SettingsPopoverView(store: store)
+                        .environment(\.layoutDirection, store.layoutDirection)
                 }
             }
         }
+        .environment(\.layoutDirection, .leftToRight)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background {
@@ -400,13 +410,13 @@ struct MirrorWindowView: View {
 
     private var floatingBottomNavPill: some View {
         HStack(spacing: 3) {
-            NavPillButton(symbol: "chevron.backward", help: "Back (Right-Click / Esc)") {
+            NavPillButton(symbol: "chevron.backward", help: store.tr("Back (Right-Click / Esc)")) {
                 store.activeSession?.sendBackOrWake()
             }
-            NavPillButton(symbol: "circle", help: "Home") {
+            NavPillButton(symbol: "circle", help: store.tr("Home")) {
                 store.activeSession?.sendHome()
             }
-            NavPillButton(symbol: "square.on.square", help: "Recents") {
+            NavPillButton(symbol: "square.on.square", help: store.tr("Recents")) {
                 store.activeSession?.sendRecents()
             }
 
@@ -415,29 +425,31 @@ struct MirrorWindowView: View {
                 .overlay(Color.white.opacity(0.18))
                 .padding(.horizontal, 3)
 
-            NavPillButton(symbol: "square.grid.2x2", help: "Quick App Launcher (⌘K)") {
+            NavPillButton(symbol: "square.grid.2x2", help: store.tr("Quick App Launcher (⌘K)")) {
                 store.isShowingAppLauncherPopover.toggle()
             }
             .popover(isPresented: $store.isShowingAppLauncherPopover, arrowEdge: .top) {
                 AppLauncherPopoverView(store: store)
+                    .environment(\.layoutDirection, store.layoutDirection)
             }
 
-            NavPillButton(symbol: "text.viewfinder", help: "Copy Text / 2FA Code from Screen (⇧⌘T)") {
+            NavPillButton(symbol: "text.viewfinder", help: store.tr("Copy Text / 2FA Code from Screen (⇧⌘T)")) {
                 Task { await store.copyTextFromScreenOCR() }
             }
 
-            NavPillButton(symbol: "camera", help: "Capture Lossless Screenshot (⇧⌘S)") {
+            NavPillButton(symbol: "camera", help: store.tr("Capture Lossless Screenshot (⇧⌘S)")) {
                 Task { await store.takeScreenshot() }
             }
 
-            NavPillButton(symbol: "rotate.right", help: "Rotate Display (⌘R)") {
+            NavPillButton(symbol: "rotate.right", help: store.tr("Rotate Display (⌘R)")) {
                 store.activeSession?.sendRotate()
             }
 
-            NavPillButton(symbol: "bell.badge", help: "Notifications (⌘N)") {
+            NavPillButton(symbol: "bell.badge", help: store.tr("Notifications (⌘N)")) {
                 store.activeSession?.expandNotifications()
             }
         }
+        .environment(\.layoutDirection, .leftToRight)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(.ultraThinMaterial, in: Capsule())
@@ -499,7 +511,8 @@ struct MirrorWindowView: View {
                     onClose: { hostWindow?.close() },
                     onMinimize: { hostWindow?.miniaturize(nil) },
                     onZoom: nil,
-                    closeHelp: "Close Window (Menu Bar stays active)",
+                    closeHelp: store.tr("Close Window (Menu Bar stays active)"),
+                    minimizeHelp: store.tr("Minimize"),
                     zoomHelp: ""
                 )
 
@@ -508,20 +521,22 @@ struct MirrorWindowView: View {
                     .frame(height: 24)
 
                 HStack(spacing: 5) {
-                    ToolbarIconButton(symbol: "wifi", help: "Wireless Wi-Fi Setup (⇧⌘W)") {
+                    ToolbarIconButton(symbol: "wifi", help: store.tr("Wireless Wi-Fi Setup (⇧⌘W)")) {
                         store.isShowingWirelessSheet = true
                     }
-                    ToolbarIconButton(symbol: "arrow.clockwise", help: "Refresh Devices (⇧⌘R)", isSpinning: store.isScanning) {
+                    ToolbarIconButton(symbol: "arrow.clockwise", help: store.tr("Refresh Devices (⇧⌘R)"), isSpinning: store.isScanning) {
                         Task { await store.refreshDevices(silent: false) }
                     }
-                    ToolbarIconButton(symbol: "slider.horizontal.3", help: "Settings") {
+                    ToolbarIconButton(symbol: "slider.horizontal.3", help: store.tr("Settings")) {
                         store.isShowingSettingsPopover.toggle()
                     }
                     .popover(isPresented: $store.isShowingSettingsPopover, arrowEdge: .bottom) {
                         SettingsPopoverView(store: store)
+                            .environment(\.layoutDirection, store.layoutDirection)
                     }
                 }
             }
+            .environment(\.layoutDirection, .leftToRight)
             .padding(.horizontal, 16)
             .padding(.top, 14)
             .padding(.bottom, 6)
@@ -537,7 +552,7 @@ struct MirrorWindowView: View {
                                 .font(.system(size: 22, weight: .semibold, design: .rounded))
                                 .tracking(-0.3)
                                 .foregroundStyle(.white)
-                            Text("Your Android, natively on Mac")
+                            Text(store.tr("Your Android, natively on Mac"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(.white.opacity(0.56))
                                 .multilineTextAlignment(.center)
@@ -546,13 +561,13 @@ struct MirrorWindowView: View {
                     .padding(.top, 4)
 
                     if let toolError = store.toolError {
-                        warningCard(title: "Missing Bundled Tools", message: toolError)
+                        warningCard(title: store.tr("Missing Bundled Tools"), message: toolError)
                     }
 
                     // Detected Devices
                     if !store.devices.isEmpty {
                         VStack(alignment: .leading, spacing: 9) {
-                            sectionHeader("DETECTED DEVICES", trailing: "\(store.devices.count) online")
+                            sectionHeader(store.tr("DETECTED DEVICES"), trailing: store.tr("{0} online", "\(store.devices.count)"))
                             ForEach(store.devices) { device in
                                 detectedDeviceCard(device)
                             }
@@ -561,11 +576,11 @@ struct MirrorWindowView: View {
                         VStack(spacing: 9) {
                             HStack(spacing: 8) {
                                 ProgressView().controlSize(.small).scaleEffect(0.8)
-                                Text("Waiting for Android device…")
+                                Text(store.tr("Waiting for Android device…"))
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundStyle(.white.opacity(0.88))
                             }
-                            Text("Plug in any Android phone via USB-C or connect over Wi-Fi below.")
+                            Text(store.tr("Plug in any Android phone via USB-C or connect over Wi-Fi below."))
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(.white.opacity(0.52))
                                 .multilineTextAlignment(.center)
@@ -580,7 +595,7 @@ struct MirrorWindowView: View {
                     // Saved Wireless Devices
                     if !store.savedWiFiDevices.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            sectionHeader("SAVED WI-FI DEVICES")
+                            sectionHeader(store.tr("SAVED WI-FI DEVICES"))
                             ForEach(store.savedWiFiDevices) { saved in
                                 savedWiFiCard(saved)
                             }
@@ -592,7 +607,7 @@ struct MirrorWindowView: View {
                     let connectMDNS = store.mdnsServices.filter { $0.kind == .connect && !activeHosts.contains($0.host) }
                     if !connectMDNS.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
-                            sectionHeader("NEARBY WIRELESS DEBUGGING")
+                            sectionHeader(store.tr("NEARBY WIRELESS DEBUGGING"))
                             ForEach(connectMDNS) { svc in
                                 mdnsConnectCard(svc)
                             }
@@ -606,12 +621,13 @@ struct MirrorWindowView: View {
                         HStack(spacing: 9) {
                             Image(systemName: "wifi")
                                 .font(.system(size: 13, weight: .semibold))
-                            Text("Connect or Pair Over Wi-Fi")
+                            Text(store.tr("Connect or Pair Over Wi-Fi"))
                                 .font(.system(size: 13, weight: .semibold))
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 11, weight: .semibold))
                                 .opacity(0.6)
+                                .flipsForRightToLeftLayoutDirection(true)
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -642,7 +658,7 @@ struct MirrorWindowView: View {
                                 Image(systemName: "questionmark.circle")
                                     .font(.system(size: 12))
                                     .foregroundStyle(.white.opacity(0.62))
-                                Text("First time? Enable debugging on your Android phone")
+                                Text(store.tr("First time? Enable debugging on your Android phone"))
                                     .font(.system(size: 11.5, weight: .medium))
                                     .foregroundStyle(.white.opacity(0.75))
                                 Spacer()
@@ -657,9 +673,9 @@ struct MirrorWindowView: View {
                         if showSetupGuide {
                             VStack(alignment: .leading, spacing: 9) {
                                 Divider().overlay(Color.white.opacity(0.08))
-                                setupStep(number: "1", title: "Unlock Developer Options", detail: "Settings → About phone → tap Build number (or OS version) 7 times.")
-                                setupStep(number: "2", title: "Enable USB / Wireless Debugging", detail: "Settings → Developer options → turn on USB debugging or Wireless debugging.")
-                                setupStep(number: "3", title: "Trust this Mac", detail: "Tap 'Allow' and check 'Always allow from this computer' on your phone.")
+                                setupStep(number: "1", title: store.tr("Unlock Developer Options"), detail: store.tr("Settings → About phone → tap Build number (or OS version) 7 times."))
+                                setupStep(number: "2", title: store.tr("Enable USB / Wireless Debugging"), detail: store.tr("Settings → Developer options → turn on USB debugging or Wireless debugging."))
+                                setupStep(number: "3", title: store.tr("Trust this Mac"), detail: store.tr("Tap 'Allow' and check 'Always allow from this computer' on your phone."))
                             }
                             .padding(.horizontal, 11)
                             .padding(.bottom, 11)
@@ -694,7 +710,7 @@ struct MirrorWindowView: View {
                             .lineLimit(1)
                         transportPill(device)
                     }
-                    Text(device.state.isReady ? device.serial : device.state.statusText)
+                    Text(device.state.isReady ? device.serial : store.tr(device.state.statusText))
                         .font(.system(size: 10.5, design: .monospaced))
                         .foregroundStyle(device.state.isReady ? .white.opacity(0.48) : .orange.opacity(0.92))
                         .lineLimit(1)
@@ -710,7 +726,7 @@ struct MirrorWindowView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "play.fill").font(.system(size: 10))
-                            Text("Mirror Now").font(.system(size: 12.5, weight: .semibold))
+                            Text(store.tr("Mirror Now")).font(.system(size: 12.5, weight: .semibold))
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
@@ -742,7 +758,7 @@ struct MirrorWindowView: View {
                                 } else {
                                     Image(systemName: "wifi").font(.system(size: 11, weight: .semibold))
                                 }
-                                Text("Go Wi-Fi").font(.system(size: 12, weight: .medium))
+                                Text(store.tr("Go Wi-Fi")).font(.system(size: 12, weight: .medium))
                             }
                             .padding(.horizontal, 11)
                             .padding(.vertical, 8)
@@ -778,7 +794,7 @@ struct MirrorWindowView: View {
             }
             Spacer()
 
-            Button("Connect") {
+            Button(store.tr("Connect")) {
                 Task { await store.connectSavedWiFi(saved) }
             }
             .buttonStyle(.plain)
@@ -810,7 +826,7 @@ struct MirrorWindowView: View {
                 .font(.system(size: 12.5))
                 .foregroundStyle(.green)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Android Wireless Debugging")
+                Text(store.tr("Android Wireless Debugging"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white)
                 Text(svc.address)
@@ -818,10 +834,10 @@ struct MirrorWindowView: View {
                     .foregroundStyle(.white.opacity(0.5))
             }
             Spacer()
-            Button("Mirror") {
+            Button(store.tr("Mirror")) {
                 Task {
                     do {
-                        try await store.connectWirelessAddress(svc.address, displayName: "Android Device", startMirroring: true)
+                        try await store.connectWirelessAddress(svc.address, displayName: store.tr("Android Device"), startMirroring: true)
                     } catch {
                         store.showToast(error.localizedDescription, symbol: "exclamationmark.triangle.fill")
                     }
@@ -849,11 +865,13 @@ struct MirrorWindowView: View {
                     onClose: { store.disconnect() },
                     onMinimize: { hostWindow?.miniaturize(nil) },
                     onZoom: nil,
-                    closeHelp: "Cancel Connection",
+                    closeHelp: store.tr("Cancel Connection"),
+                    minimizeHelp: store.tr("Minimize"),
                     zoomHelp: ""
                 )
                 WindowDragHandle().frame(maxWidth: .infinity).frame(height: 24)
             }
+            .environment(\.layoutDirection, .leftToRight)
             .padding(.horizontal, 16)
             .padding(.top, 14)
 
@@ -874,7 +892,7 @@ struct MirrorWindowView: View {
                     .foregroundStyle(.white.opacity(0.62))
             }
 
-            Button("Cancel") { store.disconnect() }
+            Button(store.tr("Cancel")) { store.disconnect() }
                 .buttonStyle(.plain)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.82))
@@ -895,11 +913,13 @@ struct MirrorWindowView: View {
                     onClose: { store.dismissError() },
                     onMinimize: { hostWindow?.miniaturize(nil) },
                     onZoom: nil,
-                    closeHelp: "Back to Devices",
+                    closeHelp: store.tr("Back to Devices"),
+                    minimizeHelp: store.tr("Minimize"),
                     zoomHelp: ""
                 )
                 WindowDragHandle().frame(maxWidth: .infinity).frame(height: 24)
             }
+            .environment(\.layoutDirection, .leftToRight)
             .padding(.horizontal, 16)
             .padding(.top, 14)
 
@@ -908,7 +928,7 @@ struct MirrorWindowView: View {
                 .font(.system(size: 32))
                 .foregroundStyle(.orange)
             VStack(spacing: 6) {
-                Text("Connection Interrupted")
+                Text(store.tr("Connection Interrupted"))
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.white)
                 Text(message)
@@ -918,7 +938,7 @@ struct MirrorWindowView: View {
                     .padding(.horizontal, 22)
             }
             HStack(spacing: 10) {
-                Button("Back to Devices") {
+                Button(store.tr("Back to Devices")) {
                     store.dismissError()
                     Task { await store.refreshDevices(silent: false) }
                 }
@@ -929,7 +949,7 @@ struct MirrorWindowView: View {
                 .padding(.vertical, 8)
                 .background(Color(red: 0.20, green: 0.50, blue: 0.96), in: Capsule())
 
-                Button("Wi-Fi Setup") {
+                Button(store.tr("Wi-Fi Setup")) {
                     store.dismissError()
                     store.isShowingWirelessSheet = true
                 }
@@ -950,7 +970,7 @@ struct MirrorWindowView: View {
         HStack {
             Text(title)
                 .font(.system(size: 10, weight: .semibold))
-                .tracking(0.9)
+                .tracking(store.settings.language.isRTL ? 0 : 0.9)
                 .foregroundStyle(.white.opacity(0.44))
             Spacer()
             if let trailing {
@@ -966,7 +986,7 @@ struct MirrorWindowView: View {
         HStack(spacing: 3) {
             Image(systemName: device.transport.symbolName)
                 .font(.system(size: 8.5, weight: .semibold))
-            Text(device.transportDetailLabel)
+            Text(store.localizedTransportDetail(for: device))
                 .font(.system(size: 9.5, weight: .semibold))
         }
         .foregroundStyle(device.transport == .wifi ? Color(red: 0.50, green: 0.88, blue: 0.68) : Color(red: 0.58, green: 0.80, blue: 1.0))
@@ -1007,7 +1027,7 @@ struct MirrorWindowView: View {
         let res = m.width > 0 ? "\(m.width)×\(m.height)" : "\(store.videoWidth)×\(store.videoHeight)"
         let mbps = String(format: "%.1f Mbps", m.bitrateMbps)
         let dec = String(format: "%.1f ms", m.decodeMs)
-        return "\(device.displayName) · \(device.transportDetailLabel) · \(res) · \(mbps) · Decode \(dec) · Drag to move"
+        return "\(device.displayName) · \(store.localizedTransportDetail(for: device)) · \(res) · \(mbps) · \(store.tr("Decode {0} · Drag to move", dec))"
     }
 
     private static func formatDuration(_ totalSeconds: Int) -> String {
@@ -1024,6 +1044,7 @@ struct TrafficLightCluster: View {
     let onMinimize: () -> Void
     let onZoom: (() -> Void)?
     let closeHelp: String
+    var minimizeHelp: String = "Minimize"
     let zoomHelp: String
 
     @ViewState private var isHovering = false
@@ -1031,11 +1052,12 @@ struct TrafficLightCluster: View {
     var body: some View {
         HStack(spacing: 6) {
             dot(color: Color(red: 1.0, green: 0.37, blue: 0.34), symbol: "xmark", help: closeHelp, action: onClose)
-            dot(color: Color(red: 1.0, green: 0.74, blue: 0.18), symbol: "minus", help: "Minimize", action: onMinimize)
+            dot(color: Color(red: 1.0, green: 0.74, blue: 0.18), symbol: "minus", help: minimizeHelp, action: onMinimize)
             if let onZoom {
                 dot(color: Color(red: 0.16, green: 0.78, blue: 0.25), symbol: "plus", help: zoomHelp, action: onZoom)
             }
         }
+        .environment(\.layoutDirection, .leftToRight)
         .onHover { isHovering = $0 }
     }
 

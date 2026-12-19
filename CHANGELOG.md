@@ -2,6 +2,14 @@
 
 All notable changes to **Glance** will be documented in this file.
 
+## [1.1.0] - 2026-12-19
+
+### Added
+- **Full 8-Language In-App UI Localization**: Instant, zero-restart UI localization supporting **English** (default), **العربية** (Arabic), **Türkçe** (Turkish), **简体中文** (Simplified Chinese), **Русский** (Russian), **Українська** (Ukrainian), **Español** (Spanish), and **Deutsch** (German) — switchable live in **Settings → Language** and the **Device → Language** menu.
+- **Native Arabic Right-to-Left (`RTL`) Layout Mirroring**: Full RTL layout mirroring across UI panels, popovers, sheets, and the menu bar while preserving exact LTR touch coordinates and numeric HUD telemetry.
+- **Translated GitHub Documentation (`docs/i18n/`)**: Added 7 localized GitHub READMEs in `docs/i18n/` with a top-of-page language switcher bar.
+- **Automated Localization Unit Tests**: Added unit tests verifying 100% key coverage, zero missing translations, exact positional placeholder (`{0}`, `{1}`, `{2}`) parity across all 8 languages, Arabic RTL layout direction, and backwards-compatible language settings persistence.
+
 ## [1.0.1] — Auto-Wake Phone Screen on Physical Touch
 
 ### New & Fixed
