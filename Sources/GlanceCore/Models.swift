@@ -509,6 +509,12 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
         showCameraCutout = try c.decodeIfPresent(Bool.self, forKey: .showCameraCutout) ?? false
     }
 
+    /// Whether the Glance window should float above other applications.
+    /// Strictly respects the user's explicit Pin (`alwaysOnTop`) preference across all sizes (S–3XL).
+    public var shouldFloatAboveOtherApps: Bool {
+        alwaysOnTop
+    }
+
     /// Stream-affecting configuration tuple used to auto-apply live stream changes cleanly.
     public var streamSignature: String {
         "\(codec.rawValue)-\(resolution.rawValue)-\(frameRate.rawValue)-\(bitRate.rawValue)-\(audioMode.rawValue)-\(audioCodec.rawValue)-\(audioLatency.rawValue)-\(stayAwake)-\(lockPhone120Hz)-\(powerOffOnClose)-\(clipboardAutosync)"

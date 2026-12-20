@@ -1195,11 +1195,7 @@ struct WindowBridgeView: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {
         DispatchQueue.main.async {
             if let window = nsView.window {
-                let shouldFloat = store.settings.alwaysOnTop || (store.connectionState.isMirroring && store.settings.windowScale.usesFullDisplayHeight)
-                let targetLevel: NSWindow.Level = shouldFloat ? .floating : .normal
-                if window.level != targetLevel {
-                    window.level = targetLevel
-                }
+                Self.applyAlwaysOnTop(store.settings.shouldFloatAboveOtherApps, to: window)
                 onWindowResolved(window)
             }
         }
@@ -1214,9 +1210,7 @@ struct WindowBridgeView: NSViewRepresentable {
         window.hasShadow = false
         window.isMovable = true
         window.isMovableByWindowBackground = true
-        let shouldFloat = store.settings.alwaysOnTop || (store.connectionState.isMirroring && store.settings.windowScale.usesFullDisplayHeight)
-        window.level = shouldFloat ? .floating : .normal
-        window.collectionBehavior.insert(.fullScreenNone)
+        Self.applyAlwaysOnTop(store.settings.shouldFloatAboveOtherApps, to: window)
 
         // Hide system titlebar buttons so our hover-reveal floating pill owns all window controls cleanly
         window.standardWindowButton(.closeButton)?.isHidden = true
@@ -1224,7 +1218,8 @@ struct WindowBridgeView: NSViewRepresentable {
         window.standardWindowButton(.zoomButton)?.isHidden = true
 
         store.onAlwaysOnTopChanged = { [weak window] floating in
-            window?.level = floating ? .floating : .normal
+            guard let window else { return }
+            Self.applyAlwaysOnTop(floating, to: window)
         }
 
         store.onWindowLayoutChanged = { [weak window, weak store] in
@@ -1233,6 +1228,20 @@ struct WindowBridgeView: NSViewRepresentable {
         }
 
         Self.applyOptimalFrame(to: window, store: store, animated: false)
+    }
+
+    @MainActor
+    private static func applyAlwaysOnTop(_ floating: Bool, to window: NSWindow) {
+        let targetLevel: NSWindow.Level = floating ? .floating : .normal
+        if window.level != targetLevel {
+            window.level = targetLevel
+        }
+        let targetBehavior: NSWindow.CollectionBehavior = floating
+            ? [.fullScreenNone, .fullScreenAuxiliary, .canJoinAllSpaces]
+            : [.fullScreenNone]
+        if window.collectionBehavior != targetBehavior {
+            window.collectionBehavior = targetBehavior
+        }
     }
 
     @MainActor
@@ -1297,8 +1306,7 @@ struct WindowBridgeView: NSViewRepresentable {
             window.minSize = NSSize(width: 380, height: 560)
         }
 
-        let shouldFloat = store.settings.alwaysOnTop || (store.connectionState.isMirroring && preset.usesFullDisplayHeight)
-        window.level = shouldFloat ? .floating : .normal
+        Self.applyAlwaysOnTop(store.settings.shouldFloatAboveOtherApps, to: window)
 
         // Preserve horizontal center and clamp smoothly inside the target bounds frame
         let old = window.frame

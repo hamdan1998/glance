@@ -44,7 +44,7 @@ Una app nativa para macOS creada con SwiftUI y Metal para duplicar pantalla sin 
 
 ## Descarga e instalación (macOS 14+)
 
-1. Abre la página de **[Versiones (Releases)](https://github.com/hamdan1998/glance/releases/latest)** y descarga **`Glance-v1.1.1-macOS-universal.dmg`** (funciona de forma nativa tanto en **Apple Silicon M1–M4** como en **Mac con Intel**).
+1. Abre la página de **[Versiones (Releases)](https://github.com/hamdan1998/glance/releases/latest)** y descarga **`Glance-v1.1.2-macOS-universal.dmg`** (funciona de forma nativa tanto en **Apple Silicon M1–M4** como en **Mac con Intel**).
 2. Haz doble clic en el archivo `.dmg` y arrastra **Glance** a tu carpeta **Aplicaciones**.
 3. Abre **Glance** desde Aplicaciones o Spotlight.
 

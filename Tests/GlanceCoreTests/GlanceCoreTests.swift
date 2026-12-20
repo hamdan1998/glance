@@ -826,4 +826,19 @@ struct GlanceCoreTests {
                 "Sending (1/3) photo.jpg…"
         )
     }
+
+    @Test("Window floating strictly respects alwaysOnTop across all sizes including 3XL")
+    func windowFloatStrictlyRespectsAlwaysOnTopAcrossAllSizes() {
+        var settings = MirrorSettings()
+        #expect(settings.alwaysOnTop == false)
+
+        for scale in WindowScalePreset.allCases {
+            settings.windowScale = scale
+            settings.alwaysOnTop = false
+            #expect(settings.shouldFloatAboveOtherApps == false, "Unpinned \(scale.label) must not float above other apps")
+
+            settings.alwaysOnTop = true
+            #expect(settings.shouldFloatAboveOtherApps == true, "Pinned \(scale.label) must float above other apps")
+        }
+    }
 }

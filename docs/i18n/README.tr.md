@@ -44,7 +44,7 @@
 
 ## İndirme ve Kurulum (macOS 14+)
 
-1. **[Sürümler](https://github.com/hamdan1998/glance/releases/latest)** sayfasını açın ve **`Glance-v1.1.1-macOS-universal.dmg`** dosyasını indirin (hem **Apple Silicon M1–M4** hem de **Intel Mac** bilgisayarlarda doğal olarak çalışır).
+1. **[Sürümler](https://github.com/hamdan1998/glance/releases/latest)** sayfasını açın ve **`Glance-v1.1.2-macOS-universal.dmg`** dosyasını indirin (hem **Apple Silicon M1–M4** hem de **Intel Mac** bilgisayarlarda doğal olarak çalışır).
 2. `.dmg` dosyasına çift tıklayın ve **Glance** uygulamasını **Uygulamalar** klasörüne sürükleyin.
 3. **Glance**'i Uygulamalar klasöründen veya Spotlight üzerinden başlatın.
 

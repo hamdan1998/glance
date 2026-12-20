@@ -2,6 +2,12 @@
 
 All notable changes to **Glance** will be documented in this file.
 
+## [1.1.2] - 2026-12-20
+
+### Fixed
+- **Window Pinning (`Float window above other apps`) in `3XL` Mode**: Fixed a bug where selecting the `3XL` size preset forced `NSWindow.Level.floating` even when **Float window above other apps** was turned off, causing Glance to stay permanently on top of other apps regardless of the pin toggle.
+- **Full-Screen Compatibility When Pinned**: When you explicitly enable **Float window above other apps**, Glance now adds `.fullScreenAuxiliary` and `.canJoinAllSpaces` so it stays reliably above full-screen apps (such as Adobe Premiere Pro), and immediately returns to standard `.normal` window layering (`layer = 0`) across all sizes (`S–3XL`) when unpinned.
+
 ## [1.1.1] - 2026-12-20
 
 ### Fixed

@@ -22,10 +22,9 @@ public final class MirrorStore {
         didSet {
             saveSettings()
             if oldValue.alwaysOnTop != settings.alwaysOnTop {
-                onAlwaysOnTopChanged?(settings.alwaysOnTop || settings.windowScale.usesFullDisplayHeight)
+                onAlwaysOnTopChanged?(settings.shouldFloatAboveOtherApps)
             }
             if oldValue.windowScale != settings.windowScale {
-                onAlwaysOnTopChanged?(settings.alwaysOnTop || settings.windowScale.usesFullDisplayHeight)
                 onWindowLayoutChanged?()
             }
             if oldValue.pinTopBar != settings.pinTopBar {
