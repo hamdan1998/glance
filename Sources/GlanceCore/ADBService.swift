@@ -365,7 +365,7 @@ public final class ADBService: @unchecked Sendable {
     /// Discovers physical touchscreen (and stylus) `/dev/input/event*` nodes so Glance can automatically
     /// wake the phone's physical display the instant the user touches the phone while mirrored with screen off.
     public func discoverTouchInputDevicePaths(serial: String) async -> [String] {
-        guard let res = try? await run(["-s", serial, "shell", "getevent -lp 2>/dev/null"], timeout: 4),
+        guard let res = try? await run(["-s", serial, "shell", "getevent -lp 2>/dev/null"], timeout: 6),
               !res.stdout.isEmpty else {
             return []
         }

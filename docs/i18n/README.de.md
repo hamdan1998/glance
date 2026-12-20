@@ -44,7 +44,7 @@ Eine native macOS-App auf Basis von SwiftUI & Metal für abhängigkeitsfreie, ra
 
 ## Download & Installation (macOS 14+)
 
-1. Öffne die **[Releases](https://github.com/hamdan1998/glance/releases/latest)**-Seite und lade **`Glance-v1.1.0-macOS-universal.dmg`** herunter (läuft nativ auf **Apple Silicon M1–M4** und **Intel-Macs**).
+1. Öffne die **[Releases](https://github.com/hamdan1998/glance/releases/latest)**-Seite und lade **`Glance-v1.1.1-macOS-universal.dmg`** herunter (läuft nativ auf **Apple Silicon M1–M4** und **Intel-Macs**).
 2. Doppelklicke auf die `.dmg`-Datei und ziehe **Glance** in deinen Ordner **Programme**.
 3. Starte **Glance** aus dem Ordner „Programme“ oder über Spotlight.
 

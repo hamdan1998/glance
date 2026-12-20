@@ -2,6 +2,12 @@
 
 All notable changes to **Glance** will be documented in this file.
 
+## [1.1.1] - 2026-12-20
+
+### Fixed
+- **Reliable Physical Touch Wake Over Wi-Fi & Long Idle Sessions**: Hardened `PhysicalTouchWakeMonitor` with an automatic restart supervisor (bounded exponential backoff + automatic node cache invalidation on fast exit), multi-attempt touchscreen discovery retries on busy Wi-Fi startups, and a chunk-safe TCP line buffer (`PhysicalTouchLineSplitter`) so split packets never drop a touch event.
+- **Broader Screen-Off Gesture & Display Wake Coverage**: Added detection for Samsung One UI low-power screen-off touch gestures (`KEY_BLACK_UI_GESTURE` / `02be DOWN`), `BTN_TOOL_FINGER DOWN`, and active `ABS_MT_TRACKING_ID` touches, and paired `setDisplayPower(on: true)` with `KEYCODE_WAKEUP` + a 120 ms OLED display-on confirmation so the screen always lights up immediately when you touch your phone.
+
 ## [1.1.0] - 2026-12-19
 
 ### Added

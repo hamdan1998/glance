@@ -695,6 +695,7 @@ public final class ScrcpySession: @unchecked Sendable {
     public func sendHome() { sendKeyTap(AndroidKeycode.home) }
     public func sendRecents() { sendKeyTap(AndroidKeycode.appSwitch) }
     public func sendPower() { sendKeyTap(AndroidKeycode.power) }
+    public func sendWakeUp() { sendKeyTap(AndroidKeycode.wakeup) }
     public func sendVolumeUp() { sendKeyTap(AndroidKeycode.volumeUp) }
     public func sendVolumeDown() { sendKeyTap(AndroidKeycode.volumeDown) }
     public func sendVolumeMute() { sendKeyTap(AndroidKeycode.volumeMute) }

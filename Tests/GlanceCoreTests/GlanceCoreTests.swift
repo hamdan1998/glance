@@ -711,15 +711,43 @@ struct GlanceCoreTests {
         #expect(PhysicalTouchWakeMonitor.isSafeEventDevicePath("/dev/input/event8") == true)
         #expect(PhysicalTouchWakeMonitor.isSafeEventDevicePath("/dev/input/event8; rm -rf /") == false)
 
-        // Genuine finger/stylus touch down, wakeup, and MT coordinates trigger wake
+        // Genuine finger/stylus touch down, wakeup, Samsung screen-off gesture (02be), and MT coordinates trigger wake
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_TOUCH            DOWN\r") == true)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_TOOL_FINGER      DOWN") == true)
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       KEY_WAKEUP           DOWN") == true)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       02be                 DOWN") == true)
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_ABS       ABS_MT_POSITION_X    00000842") == true)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_ABS       ABS_MT_TRACKING_ID   00000007") == true)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("0001 02be 00000001") == true)
 
-        // Finger lift, palm/grip noise, and SYN_REPORT must NOT trigger false wakes
+        // Finger lift, tracking release (ffffffff/-1), palm/grip noise, and SYN_REPORT must NOT trigger false wakes
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_TOUCH            UP") == false)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_TOOL_FINGER      UP") == false)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       02be                 UP") == false)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_ABS       ABS_MT_TRACKING_ID   ffffffff") == false)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_ABS       ABS_MT_TRACKING_ID   -1") == false)
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_KEY       BTN_GRIPL2           DOWN") == false)
         #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine("EV_SYN       SYN_REPORT           00000000") == false)
+    }
+
+    @Test("PhysicalTouchLineSplitter reassembles split Wi-Fi TCP chunks cleanly")
+    func physicalTouchLineSplitterReassemblesChunks() {
+        var splitter = PhysicalTouchLineSplitter()
+        // First TCP packet splits mid-line before DOWN\r\n
+        let lines1 = splitter.push("EV_KEY       BTN_TOUCH")
+        #expect(lines1.isEmpty)
+
+        let lines2 = splitter.push("            DOWN\r\nEV_SYN       SYN_REPORT")
+        #expect(lines2 == ["EV_KEY       BTN_TOUCH            DOWN"])
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine(lines2[0]) == true)
+
+        let lines3 = splitter.push("           00000000\r\nEV_KEY       02be                 DOWN\n")
+        #expect(lines3 == [
+            "EV_SYN       SYN_REPORT           00000000",
+            "EV_KEY       02be                 DOWN"
+        ])
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine(lines3[0]) == false)
+        #expect(PhysicalTouchWakeMonitor.isPhysicalTouchTriggerLine(lines3[1]) == true)
     }
 
     @Test("Default language is English, persists through JSON, and decodes legacy settings cleanly")

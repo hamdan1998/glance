@@ -44,7 +44,7 @@
 
 ## 下载与安装 (macOS 14+)
 
-1. 打开 **[Releases](https://github.com/hamdan1998/glance/releases/latest)** 页面并下载 **`Glance-v1.1.0-macOS-universal.dmg`**（原生同时支持 **Apple 芯片 M1–M4** 与 **Intel Mac**）。
+1. 打开 **[Releases](https://github.com/hamdan1998/glance/releases/latest)** 页面并下载 **`Glance-v1.1.1-macOS-universal.dmg`**（原生同时支持 **Apple 芯片 M1–M4** 与 **Intel Mac**）。
 2. 双击 `.dmg` 镜像，将 **Glance** 拖入 **应用程序（Applications）** 文件夹。
 3. 从“应用程序”或“聚焦搜索”启动 **Glance**。
 

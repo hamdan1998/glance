@@ -438,7 +438,12 @@ public final class MirrorStore {
     public func togglePhoneScreenPower() {
         guard let session = activeSession else { return }
         isPhoneScreenOff.toggle()
-        session.setDisplayPower(on: !isPhoneScreenOff)
+        if isPhoneScreenOff {
+            session.setDisplayPower(on: false)
+        } else {
+            session.setDisplayPower(on: true)
+            session.sendWakeUp()
+        }
         updatePhysicalTouchWakeMonitor()
         showToast(
             isPhoneScreenOff
@@ -469,6 +474,13 @@ public final class MirrorStore {
         isPhoneScreenOff = false
         physicalTouchWakeMonitor.stop()
         session.setDisplayPower(on: true)
+        session.sendWakeUp()
+        // Follow-up display-on confirmation ensures OLED panels transitioning out of low-power mode always light up cleanly
+        Task { @MainActor [weak self, weak session] in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            guard let self, let session, self.activeSession === session, !self.isPhoneScreenOff else { return }
+            session.setDisplayPower(on: true)
+        }
         showToast(tr("Phone display woke on touch"), symbol: "hand.tap.fill")
     }
 

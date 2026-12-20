@@ -44,7 +44,7 @@ A native macOS SwiftUI & Metal app for zero-dependency, 120 Hz frameless screen 
 
 ## Download & Install (macOS 14+)
 
-1. Open the **[Releases](https://github.com/hamdan1998/glance/releases/latest)** page and download **`Glance-v1.1.0-macOS-universal.dmg`** (works natively on both **Apple Silicon M1–M4** and **Intel Macs**).
+1. Open the **[Releases](https://github.com/hamdan1998/glance/releases/latest)** page and download **`Glance-v1.1.1-macOS-universal.dmg`** (works natively on both **Apple Silicon M1–M4** and **Intel Macs**).
 2. Double-click the `.dmg` and drag **Glance** into your **Applications** folder.
 3. Launch **Glance** from Applications or Spotlight.
 

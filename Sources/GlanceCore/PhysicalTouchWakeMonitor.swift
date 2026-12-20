@@ -1,6 +1,48 @@
 import Foundation
 import QuartzCore
 
+/// Accumulates arbitrary UTF-8 stream chunks from `adb shell getevent` and emits complete
+/// newline-delimited lines so events split across TCP packets are never dropped.
+public struct PhysicalTouchLineSplitter: Sendable {
+    private var remainder: String = ""
+    private let maxRemainderBytes: Int
+
+    public init(maxRemainderBytes: Int = 8192) {
+        self.maxRemainderBytes = max(256, maxRemainderBytes)
+    }
+
+    public mutating func push(_ chunk: String) -> [String] {
+        guard !chunk.isEmpty else { return [] }
+        let normalized = chunk
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        remainder.append(normalized)
+
+        var lines: [String] = []
+        while let nl = remainder.firstIndex(of: "\n") {
+            let line = String(remainder[..<nl])
+            remainder.removeSubrange(...nl)
+            if !line.isEmpty {
+                lines.append(line)
+            }
+        }
+
+        if remainder.utf8.count > maxRemainderBytes {
+            remainder.removeAll(keepingCapacity: true)
+        }
+        return lines
+    }
+}
+
+private final class LockedLineSplitter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var splitter = PhysicalTouchLineSplitter()
+
+    func push(_ chunk: String) -> [String] {
+        lock.withLock { splitter.push(chunk) }
+    }
+}
+
 /// Monitors the connected Android device's real hardware touchscreen kernel node (`/dev/input/event*`)
 /// ONLY while Glance has powered off the physical display (`isPhoneScreenOff == true`).
 ///
@@ -8,18 +50,25 @@ import QuartzCore
 /// - Glance's Mac mouse/trackpad clicks are injected in software via `InputManager` and NEVER emit
 ///   Linux kernel `/dev/input/event*` events.
 /// - Physical finger or stylus touches on the phone's actual glass immediately emit hardware
-///   `BTN_TOUCH DOWN` / `ABS_MT_POSITION_X` / `KEY_WAKEUP DOWN` events (< 5 ms), while sleeping
-///   at 0% CPU and 0 bytes/sec of network traffic when idle.
+///   `BTN_TOUCH DOWN` / `BTN_TOOL_FINGER DOWN` / `ABS_MT_POSITION_X` / `KEY_WAKEUP DOWN` /
+///   Samsung screen-off gesture `02be DOWN` events (< 5 ms), while sleeping at 0% CPU and
+///   0 bytes/sec of network traffic when idle.
 /// - Uses `adb shell -tt exec getevent -q -l <eventPath>` for guaranteed instant PTY line-buffering
 ///   and zero orphan process teardown on `stop()`.
+/// - Includes a bounded auto-restart supervisor and discovery retries so transient Wi-Fi or ADB
+///   hiccups never leave physical touch wake silently dead.
 public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
     private let lock = NSLock()
     private var activeProcesses: [Process] = []
-    private var discoveryTask: Task<Void, Never>?
+    private var supervisorTask: Task<Void, Never>?
     private var cachedTouchPathsBySerial: [String: [String]] = [:]
     private var sessionToken: UInt64 = 0
     private var hasTriggeredForCurrentArm = false
     private var armedAfterMediaTime: Double = 0
+    private var restartAttempts: Int = 0
+
+    private static let maxRestartAttempts = 12
+    private static let maxDiscoveryAttempts = 4
 
     public init() {}
 
@@ -124,7 +173,8 @@ public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
     }
 
     /// Returns `true` when a `getevent -q -l` line represents a genuine physical finger/stylus touch
-    /// or low-power tap-to-wake event (ignoring finger lift `UP`, palm/grip metadata, and `SYN_REPORT`).
+    /// or low-power tap-to-wake / Samsung screen-off gesture event (ignoring finger lift `UP`,
+    /// `ABS_MT_TRACKING_ID ffffffff`, palm/grip metadata, and `SYN_REPORT`).
     public static func isPhysicalTouchTriggerLine(_ rawLine: String) -> Bool {
         let line = rawLine
             .replacingOccurrences(of: "\r", with: "")
@@ -133,31 +183,62 @@ public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
 
         // 1. Explicit touch down (`EV_KEY BTN_TOUCH DOWN` or hex `0001 014a 00000001`)
         if line.contains("BTN_TOUCH") {
-            return line.contains("DOWN") || line.hasSuffix(" 00000001")
+            return isKeyDownValue(line)
         }
 
-        // 2. Low-power touch-IC tap-to-wake (`EV_KEY KEY_WAKEUP DOWN` or hex `0001 008f 00000001`)
+        // 2. Finger contact down (`EV_KEY BTN_TOOL_FINGER DOWN` or hex `0001 0145 00000001`)
+        if line.contains("BTN_TOOL_FINGER") {
+            return isKeyDownValue(line)
+        }
+
+        // 3. Low-power touch-IC tap-to-wake (`EV_KEY KEY_WAKEUP DOWN` or hex `0001 008f 00000001`)
         if line.contains("KEY_WAKEUP") {
-            return line.contains("DOWN") || line.hasSuffix(" 00000001")
+            return isKeyDownValue(line)
         }
 
-        // 3. Active multi-touch coordinate report (covers Type-A/B touchscreens that omit BTN_TOUCH)
+        // 4. Samsung One UI screen-off / LPM touch gesture (`EV_KEY 02be DOWN` = KEY_BLACK_UI_GESTURE)
+        if line.contains(" 02be ") || line.contains("\t02be") {
+            return isKeyDownValue(line)
+        }
+
+        // 5. Active multi-touch coordinate report (covers Type-A/B touchscreens that omit BTN_TOUCH)
         if line.contains("ABS_MT_POSITION_X") || line.contains("ABS_MT_POSITION_Y") {
             return true
         }
 
-        // 4. Raw hex fallback if labels aren't printed
-        if line.hasPrefix("0001 014a 00000001") || line.hasPrefix("0001 008f 00000001") {
+        // 6. Active multi-touch slot tracking start (`ABS_MT_TRACKING_ID` with non-release value;
+        //    `ffffffff` / `-1` signals finger lift and MUST be ignored)
+        if line.contains("ABS_MT_TRACKING_ID") {
+            if let lastToken = line.split(whereSeparator: \.isWhitespace).last {
+                let val = lastToken.lowercased()
+                return val != "ffffffff" && val != "-1"
+            }
+            return false
+        }
+
+        // 7. Raw hex fallbacks if symbolic labels aren't printed
+        if line.hasPrefix("0001 014a 00000001")
+            || line.hasPrefix("0001 0145 00000001")
+            || line.hasPrefix("0001 008f 00000001")
+            || line.hasPrefix("0001 02be 00000001") {
             return true
         }
 
         return false
     }
 
+    private static func isKeyDownValue(_ line: String) -> Bool {
+        if let lastToken = line.split(whereSeparator: \.isWhitespace).last {
+            let val = lastToken.uppercased()
+            return val == "DOWN" || val == "00000001" || val == "1"
+        }
+        return false
+    }
+
     // MARK: - Live Lifecycle
 
     /// Begins listening for a physical touch on `serial`. Calls `onPhysicalTouch` at most once
-    /// and automatically tears down the kernel listener immediately afterward.
+    /// and automatically tears down all kernel listeners immediately afterward.
     public func start(
         serial: String,
         adb: ADBService,
@@ -168,32 +249,49 @@ public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
             stopLocked()
             sessionToken &+= 1
             hasTriggeredForCurrentArm = false
+            restartAttempts = 0
             armedAfterMediaTime = CACurrentMediaTime() + max(0.0, armDelaySec)
             return sessionToken
         }
 
-        let cachedPaths: [String]? = lock.withLock { cachedTouchPathsBySerial[serial] }
-        let adbURL = adb.tools.adbURL
+        scheduleDiscoverAndSpawn(
+            token: token,
+            serial: serial,
+            adb: adb,
+            initialDelaySec: 0,
+            onPhysicalTouch: onPhysicalTouch
+        )
+    }
 
+    /// Immediately stops all active `getevent` monitors and pending retries with zero orphan processes left on Android.
+    public func stop() {
+        lock.withLock {
+            stopLocked()
+        }
+    }
+
+    private func scheduleDiscoverAndSpawn(
+        token: UInt64,
+        serial: String,
+        adb: ADBService,
+        initialDelaySec: Double,
+        onPhysicalTouch: @escaping @Sendable () -> Void
+    ) {
+        let adbURL = adb.tools.adbURL
         let task = Task.detached(priority: .utility) { [weak self] in
             guard let self else { return }
-            let paths: [String]
-            if let cachedPaths, !cachedPaths.isEmpty {
-                paths = cachedPaths
-            } else {
-                let discovered = await adb.discoverTouchInputDevicePaths(serial: serial)
-                if !discovered.isEmpty {
-                    self.lock.withLock {
-                        self.cachedTouchPathsBySerial[serial] = discovered
-                    }
-                }
-                paths = discovered
+            if initialDelaySec > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(initialDelaySec * 1_000_000_000))
             }
+            guard !Task.isCancelled, self.isTokenArmed(token) else { return }
 
-            guard !Task.isCancelled, !paths.isEmpty else { return }
+            let paths = await self.resolveTouchPathsWithRetry(token: token, serial: serial, adb: adb)
+            guard !Task.isCancelled, !paths.isEmpty, self.isTokenArmed(token) else { return }
+
             self.spawnMonitors(
                 token: token,
                 serial: serial,
+                adb: adb,
                 adbURL: adbURL,
                 eventPaths: paths,
                 onPhysicalTouch: onPhysicalTouch
@@ -201,28 +299,61 @@ public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
         }
 
         lock.withLock {
-            if sessionToken == token {
-                discoveryTask = task
+            if sessionToken == token && !hasTriggeredForCurrentArm {
+                supervisorTask?.cancel()
+                supervisorTask = task
             } else {
                 task.cancel()
             }
         }
     }
 
-    /// Immediately stops all active `getevent` monitors with zero orphan processes left on Android.
-    public func stop() {
-        lock.withLock {
-            stopLocked()
+    private func resolveTouchPathsWithRetry(
+        token: UInt64,
+        serial: String,
+        adb: ADBService
+    ) async -> [String] {
+        if let cached: [String] = lock.withLock({ cachedTouchPathsBySerial[serial] }), !cached.isEmpty {
+            return cached
         }
+
+        let backoffSec: [Double] = [0.6, 1.2, 2.0]
+        for attempt in 0..<Self.maxDiscoveryAttempts {
+            guard !Task.isCancelled, isTokenArmed(token) else { return [] }
+            let discovered = await adb.discoverTouchInputDevicePaths(serial: serial)
+            if !discovered.isEmpty {
+                lock.withLock {
+                    cachedTouchPathsBySerial[serial] = discovered
+                }
+                return discovered
+            }
+            if attempt < backoffSec.count {
+                try? await Task.sleep(nanoseconds: UInt64(backoffSec[attempt] * 1_000_000_000))
+            }
+        }
+        return []
+    }
+
+    private func isTokenArmed(_ token: UInt64) -> Bool {
+        lock.withLock { sessionToken == token && !hasTriggeredForCurrentArm }
     }
 
     private func spawnMonitors(
         token: UInt64,
         serial: String,
+        adb: ADBService,
         adbURL: URL,
         eventPaths: [String],
         onPhysicalTouch: @escaping @Sendable () -> Void
     ) {
+        // Ensure no stale processes remain from an earlier attempt under this same token
+        lock.withLock {
+            guard sessionToken == token && !hasTriggeredForCurrentArm else { return }
+            terminateActiveProcessesLocked()
+        }
+
+        let spawnTime = CACurrentMediaTime()
+
         for path in eventPaths {
             guard Self.isSafeEventDevicePath(path) else { continue }
 
@@ -232,11 +363,11 @@ public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
             // and `exec` ensures `adbd` sends SIGHUP directly to `getevent` on close (zero orphans!).
             proc.arguments = ["-s", serial, "shell", "-tt", "exec getevent -q -l \(path)"]
             proc.standardInput = FileHandle.nullDevice
+            proc.standardError = FileHandle.nullDevice
 
             let outPipe = Pipe()
-            let errPipe = Pipe()
             proc.standardOutput = outPipe
-            proc.standardError = errPipe
+            let lineSplitter = LockedLineSplitter()
 
             let shouldRun: Bool = lock.withLock {
                 guard sessionToken == token, !hasTriggeredForCurrentArm else { return false }
@@ -255,7 +386,7 @@ public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
                 let now = CACurrentMediaTime()
 
                 var matched = false
-                for line in chunk.components(separatedBy: .newlines) {
+                for line in lineSplitter.push(chunk) {
                     if Self.isPhysicalTouchTriggerLine(line) {
                         matched = true
                         break
@@ -278,20 +409,59 @@ public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
                 }
             }
 
+            proc.terminationHandler = { [weak self] exitedProc in
+                guard let self else { return }
+                let uptime = CACurrentMediaTime() - spawnTime
+                let restartDelay: Double? = self.lock.withLock {
+                    self.activeProcesses.removeAll { $0 === exitedProc }
+                    guard self.sessionToken == token, !self.hasTriggeredForCurrentArm else {
+                        return nil
+                    }
+                    if uptime < 2.0 {
+                        // Invalidate cached /dev/input/event* paths in case Android rebooted & renumbered nodes
+                        self.cachedTouchPathsBySerial.removeValue(forKey: serial)
+                    } else if uptime >= 15.0 {
+                        // Long-lived process hit a transient Wi-Fi/ADB drop — reset backoff budget
+                        self.restartAttempts = 0
+                    }
+                    guard self.restartAttempts < Self.maxRestartAttempts else {
+                        return nil
+                    }
+                    let attempt = self.restartAttempts
+                    self.restartAttempts += 1
+                    // Terminate sibling processes cleanly so the supervisor respawns a fresh consistent set
+                    self.terminateActiveProcessesLocked()
+                    return min(4.0, 0.8 * Double(1 << min(attempt, 3)))
+                }
+
+                if let delay = restartDelay {
+                    self.scheduleDiscoverAndSpawn(
+                        token: token,
+                        serial: serial,
+                        adb: adb,
+                        initialDelaySec: delay,
+                        onPhysicalTouch: onPhysicalTouch
+                    )
+                }
+            }
+
             do {
                 try proc.run()
             } catch {
                 outPipe.fileHandleForReading.readabilityHandler = nil
+                proc.terminationHandler = nil
+                lock.withLock {
+                    activeProcesses.removeAll { $0 === proc }
+                }
             }
         }
     }
 
-    private func stopLocked() {
-        discoveryTask?.cancel()
-        discoveryTask = nil
+    private func terminateActiveProcessesLocked() {
         let procs = activeProcesses
         activeProcesses.removeAll()
         for proc in procs {
+            proc.terminationHandler = nil
             if let pipe = proc.standardOutput as? Pipe {
                 pipe.fileHandleForReading.readabilityHandler = nil
             }
@@ -299,5 +469,12 @@ public final class PhysicalTouchWakeMonitor: @unchecked Sendable {
                 proc.terminate()
             }
         }
+    }
+
+    private func stopLocked() {
+        sessionToken &+= 1
+        supervisorTask?.cancel()
+        supervisorTask = nil
+        terminateActiveProcessesLocked()
     }
 }
