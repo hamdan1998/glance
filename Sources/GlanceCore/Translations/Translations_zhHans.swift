@@ -333,5 +333,16 @@ enum TranslationsZHHans {
         "Pasted to {0}": "已粘贴至 {0}",
         "Copied from {0}": "已从 {0} 复制",
         "Mirroring ended: {0}": "投屏已结束：{0}",
+        "Phone Indicator": "手机状态提示",
+        "Wi-Fi": "Wi-Fi",
+        "Always": "始终",
+        "Off": "关闭",
+        "Mirroring via Wi-Fi": "正在通过 Wi-Fi 投屏",
+        "Mirroring via USB-C": "正在通过 USB-C 投屏",
+        "Tap to stop · {0}": "轻点以停止 · {0}",
+        "Mirroring stopped from phone": "已从手机停止投屏",
+        "Auto-switch Wi-Fi to USB-C on plug-in": "插入数据线时自动从 Wi-Fi 切换至 USB-C",
+        "Switching to USB-C…": "正在切换至 USB-C…",
+        "Switched to USB-C": "已切换至 USB-C"
     ]
 }

@@ -455,6 +455,32 @@ public enum VideoPacingMode: String, CaseIterable, Codable, Identifiable, Sendab
     public var id: String { rawValue }
 }
 
+/// Controls when Glance displays a silent, ongoing status-bar icon & notification on the Android device
+/// so you always know at a glance that your phone screen is still being mirrored to your Mac.
+public enum PhoneMirroringIndicatorMode: String, CaseIterable, Codable, Identifiable, Sendable {
+    case wifiOnly = "Wi-Fi Only"
+    case always = "Always"
+    case off = "Off"
+
+    public var id: String { rawValue }
+
+    public var shortLabel: String {
+        switch self {
+        case .wifiOnly: return "Wi-Fi"
+        case .always: return "Always"
+        case .off: return "Off"
+        }
+    }
+
+    public func shouldShow(for transport: ConnectionTransport) -> Bool {
+        switch self {
+        case .wifiOnly: return transport == .wifi
+        case .always: return true
+        case .off: return false
+        }
+    }
+}
+
 public struct MirrorSettings: Codable, Equatable, Sendable {
     public var codec: VideoCodecChoice = .h265
     public var resolution: ResolutionPreset = .crisp
@@ -468,12 +494,14 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
     public var windowScale: WindowScalePreset = .doubleXL
     public var titaniumFinish: TitaniumFinish = .frameless
     public var language: AppLanguage = .english
+    public var phoneIndicatorMode: PhoneMirroringIndicatorMode = .wifiOnly
     public var pinTopBar: Bool = false
     public var stayAwake: Bool = true
     public var lockPhone120Hz: Bool = true
     public var powerOffOnClose: Bool = false
     public var clipboardAutosync: Bool = true
     public var autoConnectUSB: Bool = false
+    public var autoSwitchWiFiToUSB: Bool = true
     public var alwaysOnTop: Bool = false
     public var turnScreenOffOnStart: Bool = false
     public var wakeScreenOnPhysicalTouch: Bool = true
@@ -496,12 +524,14 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
         windowScale = try c.decodeIfPresent(WindowScalePreset.self, forKey: .windowScale) ?? .doubleXL
         titaniumFinish = try c.decodeIfPresent(TitaniumFinish.self, forKey: .titaniumFinish) ?? .frameless
         language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .english
+        phoneIndicatorMode = try c.decodeIfPresent(PhoneMirroringIndicatorMode.self, forKey: .phoneIndicatorMode) ?? .wifiOnly
         pinTopBar = try c.decodeIfPresent(Bool.self, forKey: .pinTopBar) ?? false
         stayAwake = try c.decodeIfPresent(Bool.self, forKey: .stayAwake) ?? true
         lockPhone120Hz = try c.decodeIfPresent(Bool.self, forKey: .lockPhone120Hz) ?? true
         powerOffOnClose = try c.decodeIfPresent(Bool.self, forKey: .powerOffOnClose) ?? false
         clipboardAutosync = try c.decodeIfPresent(Bool.self, forKey: .clipboardAutosync) ?? true
         autoConnectUSB = try c.decodeIfPresent(Bool.self, forKey: .autoConnectUSB) ?? false
+        autoSwitchWiFiToUSB = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchWiFiToUSB) ?? true
         alwaysOnTop = try c.decodeIfPresent(Bool.self, forKey: .alwaysOnTop) ?? false
         turnScreenOffOnStart = try c.decodeIfPresent(Bool.self, forKey: .turnScreenOffOnStart) ?? false
         wakeScreenOnPhysicalTouch = try c.decodeIfPresent(Bool.self, forKey: .wakeScreenOnPhysicalTouch) ?? true
@@ -509,10 +539,11 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
         showCameraCutout = try c.decodeIfPresent(Bool.self, forKey: .showCameraCutout) ?? false
     }
 
-    /// Whether the Glance window should float above other applications.
-    /// Strictly respects the user's explicit Pin (`alwaysOnTop`) preference across all sizes (S–3XL).
-    public var shouldFloatAboveOtherApps: Bool {
-        alwaysOnTop
+    /// Whether the Glance window should float above other applications right now.
+    /// Floating strictly requires BOTH an active mirroring session and explicit pinning (`alwaysOnTop`).
+    /// When disconnected, idle, connecting, or on error, the Device Hub always behaves as a normal window.
+    public func shouldFloatWindow(isMirroring: Bool) -> Bool {
+        isMirroring && alwaysOnTop
     }
 
     /// Stream-affecting configuration tuple used to auto-apply live stream changes cleanly.

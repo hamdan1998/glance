@@ -332,6 +332,17 @@ enum TranslationsRU {
         "Screenshot saved & copied": "Снимок экрана сохранён и скопирован",
         "Pasted to {0}": "Вставлено на {0}",
         "Copied from {0}": "Скопировано с {0}",
-        "Mirroring ended: {0}": "Трансляция завершена: {0}"
+        "Mirroring ended: {0}": "Трансляция завершена: {0}",
+        "Phone Indicator": "Индикатор на телефоне",
+        "Wi-Fi": "Wi-Fi",
+        "Always": "Всегда",
+        "Off": "Выкл.",
+        "Mirroring via Wi-Fi": "Трансляция по Wi-Fi",
+        "Mirroring via USB-C": "Трансляция по USB-C",
+        "Tap to stop · {0}": "Нажмите, чтобы остановить · {0}",
+        "Mirroring stopped from phone": "Трансляция остановлена с телефона",
+        "Auto-switch Wi-Fi to USB-C on plug-in": "Переключаться с Wi-Fi на USB-C при подключении",
+        "Switching to USB-C…": "Переключение на USB-C…",
+        "Switched to USB-C": "Переключено на USB-C"
     ]
 }

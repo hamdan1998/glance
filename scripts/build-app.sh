@@ -10,8 +10,8 @@ RES_DIR="$CONTENTS/Resources"
 BIN_DIR="$RES_DIR/bin"
 ICONSET_DIR="$ROOT_DIR/.build/AppIcon.iconset"
 
-VERSION="${GLANCE_VERSION:-1.1.2}"
-BUILD_NUM="${GLANCE_BUILD:-5}"
+VERSION="${GLANCE_VERSION:-1.2.0}"
+BUILD_NUM="${GLANCE_BUILD:-6}"
 BUNDLE_ID="${GLANCE_BUNDLE_ID:-app.glance.mac}"
 CODESIGN_ID="${CODESIGN_IDENTITY:--}"
 UNIVERSAL="${GLANCE_UNIVERSAL:-1}"
@@ -52,6 +52,7 @@ if [[ ! -x "$ROOT_DIR/Resources/bin/adb" || ! -f "$ROOT_DIR/Resources/bin/scrcpy
 fi
 cp "$ROOT_DIR/Resources/bin/adb" "$BIN_DIR/adb"
 cp "$ROOT_DIR/Resources/bin/scrcpy-server" "$BIN_DIR/scrcpy-server"
+[[ -f "$ROOT_DIR/Resources/bin/glance-indicator.jar" ]] && cp "$ROOT_DIR/Resources/bin/glance-indicator.jar" "$BIN_DIR/glance-indicator.jar"
 [[ -f "$ROOT_DIR/Resources/bin/SCRCPY-LICENSE" ]] && cp "$ROOT_DIR/Resources/bin/SCRCPY-LICENSE" "$BIN_DIR/SCRCPY-LICENSE"
 chmod +x "$BIN_DIR/adb"
 

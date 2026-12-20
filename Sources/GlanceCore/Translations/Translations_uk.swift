@@ -332,6 +332,17 @@ enum TranslationsUK {
         "Screenshot saved & copied": "Знімок екрана збережено й скопійовано",
         "Pasted to {0}": "Вставлено на {0}",
         "Copied from {0}": "Скопійовано з {0}",
-        "Mirroring ended: {0}": "Трансляцію завершено: {0}"
+        "Mirroring ended: {0}": "Трансляцію завершено: {0}",
+        "Phone Indicator": "Індикатор на телефоні",
+        "Wi-Fi": "Wi-Fi",
+        "Always": "Завжди",
+        "Off": "Вимк.",
+        "Mirroring via Wi-Fi": "Трансляція через Wi-Fi",
+        "Mirroring via USB-C": "Трансляція через USB-C",
+        "Tap to stop · {0}": "Торкніться, щоб зупинити · {0}",
+        "Mirroring stopped from phone": "Трансляцію зупинено з телефона",
+        "Auto-switch Wi-Fi to USB-C on plug-in": "Автоперехід із Wi-Fi на USB-C при підʼєднанні",
+        "Switching to USB-C…": "Перехід на USB-C…",
+        "Switched to USB-C": "Перейшли на USB-C"
     ]
 }

@@ -40,6 +40,7 @@ public final class ADBService: @unchecked Sendable {
     public let tools: ToolPaths
     private let cacheLock = NSLock()
     private var marketNameCache: [String: String] = [:]
+    private var hardwareSerialCache: [String: String] = [:]
 
     public init(tools: ToolPaths) {
         self.tools = tools
@@ -215,6 +216,23 @@ public final class ADBService: @unchecked Sendable {
         return nil
     }
 
+    /// Reads the device's physical USB hardware serial (`ro.serialno`) and caches it per ADB serial,
+    /// allowing exact 1-to-1 matching when a Wi-Fi device is plugged into USB-C.
+    public func fetchHardwareSerial(serial: String) async -> String? {
+        if let cached = cacheLock.withLock({ hardwareSerialCache[serial] }) {
+            return cached.isEmpty ? nil : cached
+        }
+        if let res = try? await run(["-s", serial, "shell", "getprop", "ro.serialno"], timeout: 3),
+           res.succeeded {
+            let value = res.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !value.isEmpty {
+                cacheLock.withLock { hardwareSerialCache[serial] = value }
+                return value
+            }
+        }
+        return nil
+    }
+
     // MARK: - Wireless Wi-Fi Helpers
 
     public func getDeviceWiFiIP(serial: String) async throws -> String {
@@ -302,6 +320,13 @@ public final class ADBService: @unchecked Sendable {
             let msg = (res.stderr + " " + res.stdout).trimmingCharacters(in: .whitespacesAndNewlines)
             throw ADBError.commandFailed(command: "push scrcpy-server", message: msg)
         }
+    }
+
+    public func pushIndicatorJar(serial: String, localURL: URL, remotePath: String) async -> Bool {
+        guard let res = try? await run(["-s", serial, "push", localURL.path, remotePath], timeout: 8) else {
+            return false
+        }
+        return res.succeeded
     }
 
     public func forwardPort(serial: String, localPort: UInt16, abstractSocketName: String) async throws {

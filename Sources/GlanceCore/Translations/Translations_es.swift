@@ -332,6 +332,17 @@ enum TranslationsES {
         "Screenshot saved & copied": "Captura guardada y copiada",
         "Pasted to {0}": "Pegado en {0}",
         "Copied from {0}": "Copiado desde {0}",
-        "Mirroring ended: {0}": "Duplicación finalizada: {0}"
+        "Mirroring ended: {0}": "Duplicación finalizada: {0}",
+        "Phone Indicator": "Indicador en teléfono",
+        "Wi-Fi": "Wi-Fi",
+        "Always": "Siempre",
+        "Off": "No",
+        "Mirroring via Wi-Fi": "Duplicando por Wi-Fi",
+        "Mirroring via USB-C": "Duplicando por USB-C",
+        "Tap to stop · {0}": "Toca para detener · {0}",
+        "Mirroring stopped from phone": "Duplicación detenida desde el teléfono",
+        "Auto-switch Wi-Fi to USB-C on plug-in": "Cambiar de Wi-Fi a USB-C al conectar",
+        "Switching to USB-C…": "Cambiando a USB-C…",
+        "Switched to USB-C": "Cambiado a USB-C"
     ]
 }

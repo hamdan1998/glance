@@ -29,7 +29,8 @@ A native macOS SwiftUI & Metal app for zero-dependency, 120 Hz frameless screen 
 
 - **Zero External Dependencies** — Bundles universal `adb` and `scrcpy-server` right inside `Glance.app`. No Homebrew, no Terminal commands, no Android app to install.
 - **Native 120 Hz Metal NV12 Pipeline** — Hardware `VTDecompressionSession` decoding piped directly into a double-buffered `CVDisplayLink`-synced Metal renderer with subtle 5-tap GPU Contrast-Adaptive Sharpening (CAS).
-- **Near-Zero Latency USB-C & Smart Wi-Fi Pacing** — Instant `0 ms` interactive wake on clicks, drags, typing, and scrolling (`latency=1, max-bframes=0, complexity=0`), automatically upgrading slow Wireless Debugging TLS (`~4.5 Mbps`) to high-speed Direct Wi-Fi TCP (`30+ Mbps`).
+- **Near-Zero Latency USB-C & Seamless Wi-Fi Handoff** — Instant `0 ms` interactive wake on clicks, drags, typing, and scrolling (`latency=1, max-bframes=0, complexity=0`), automatically upgrading slow Wireless Debugging TLS (`~4.5 Mbps`) to high-speed Direct Wi-Fi TCP (`30+ Mbps`) and **automatically switching from Wi-Fi to USB-C** the moment you plug in your cable.
+- **On-Phone Mirroring Indicator with 1-Tap Stop** — Displays a single, silent **Glance** status-bar icon & notification on your Android phone (zero APK installed, default on Wi-Fi) so you never forget mirroring is active — tap the notification on your phone anytime to stop mirroring immediately.
 - **Native MacBook Audio Forwarding (`Android → Mac`)** — 48 kHz stereo Opus decoding via Apple `AudioToolbox`, adaptive jitter cushion, pitch-imperceptible fractional resampling, and `2.67 ms` CoreAudio HAL tuning. Choose **Mac Only**, **Both**, or **Phone**.
 - **Frameless Edge-to-Edge Floating Window** — Opens borderless by default for any phone, foldable, or tablet aspect ratio across six distinct sizes (`S / M / L / XL / 2XL / 3XL`), with a pinnable top bar (`⌥⌘P`) and full top-edge drag support.
 - **Built-In Productivity Tools** — Offline Apple Vision **Live Screen OCR** (`⇧⌘T`, auto-detects 6-digit 2FA/OTP codes), **Type Mac Clipboard** (`⌥⌘V` to bypass paste-locked banking apps), **Quick App Launcher** (`⌘K`), **Phone Screen Off with Auto-Wake on Touch** (`⌥⌘O`), **Drag-and-Drop Files & `.apk` Installs**, **1-Click Pull Latest Camera Photo**, and **Zero-Reencode MP4 + AAC Screen Recording** (`⇧⌘E`).
@@ -44,7 +45,7 @@ A native macOS SwiftUI & Metal app for zero-dependency, 120 Hz frameless screen 
 
 ## Download & Install (macOS 14+)
 
-1. Open the **[Releases](https://github.com/hamdan1998/glance/releases/latest)** page and download **`Glance-v1.1.2-macOS-universal.dmg`** (works natively on both **Apple Silicon M1–M4** and **Intel Macs**).
+1. Open the **[Releases](https://github.com/hamdan1998/glance/releases/latest)** page and download **`Glance-v1.2.0-macOS-universal.dmg`** (works natively on both **Apple Silicon M1–M4** and **Intel Macs**).
 2. Double-click the `.dmg` and drag **Glance** into your **Applications** folder.
 3. Launch **Glance** from Applications or Spotlight.
 
@@ -209,9 +210,10 @@ swift test
 
 ## Architecture
 
-- **`Sources/GlanceCore/`** — Pure Swift core framework: `scrcpy v5.1` binary wire protocol, POSIX `TCP_NODELAY` sockets, hardware `VTDecompressionSession` H.264/H.265 NV12 decoder, `CVDisplayLink`-locked zero-copy Metal NV12 + CAS renderer with adaptive `VideoFramePacer`, native CoreAudio `AudioToolbox` Opus/AAC/PCM player with PI drift resampling, axis-locked `TrackpadGestureEngine` + keyboard swipe synthesizer, passthrough `AVAssetWriter` MP4 recorder, and offline Apple Vision OCR.
+- **`Sources/GlanceCore/`** — Pure Swift core framework: `scrcpy v5.1` binary wire protocol, POSIX `TCP_NODELAY` sockets, hardware `VTDecompressionSession` H.264/H.265 NV12 decoder, `CVDisplayLink`-locked zero-copy Metal NV12 + CAS renderer with adaptive `VideoFramePacer`, native CoreAudio `AudioToolbox` Opus/AAC/PCM player with PI drift resampling, axis-locked `TrackpadGestureEngine` + keyboard swipe synthesizer, passthrough `AVAssetWriter` MP4 recorder, offline Apple Vision OCR, `PhysicalTouchWakeMonitor`, `PhoneMirroringIndicator`, and zero-polling `USBHandoffMonitor`.
+- **`android-indicator/`** — Tiny zero-APK Java helper (`glance-indicator.jar`, ~8 KB) providing the silent on-phone **Glance** status-bar indicator, 1-tap stop listener, and automatic self-cancellation on disconnect.
 - **`Sources/GlanceApp/`** — Native macOS SwiftUI interface: frameless floating window, top-edge draggable window bar, Menu Bar companion, Live Settings, Device Tools, Quick Transfer, App Launcher, Wireless Setup, and About sheet.
-- **`Tests/GlanceCoreTests/`** — Comprehensive unit tests covering binary wire serialization, Annex-B/CoreMedia decoding, Metal shader compilation, trackpad/keyboard gesture physics, Opus decoding & ring-buffer resampling, OTP OCR extraction, frame pacer jitter/latency guarantees, physical touch-wake parsing, and 100% 8-language localization key & placeholder verification.
+- **`Tests/GlanceCoreTests/`** — 38 unit tests covering binary wire serialization, Annex-B/CoreMedia decoding, Metal shader compilation, trackpad/keyboard gesture physics, Opus decoding & ring-buffer resampling, OTP OCR extraction, frame pacer jitter/latency guarantees, physical touch-wake parsing, phone indicator shell safety, `adb track-devices` USB handoff state machine, window float rules, and 100% 8-language localization key & placeholder verification.
 
 ---
 

@@ -22,7 +22,7 @@ public final class MirrorStore {
         didSet {
             saveSettings()
             if oldValue.alwaysOnTop != settings.alwaysOnTop {
-                onAlwaysOnTopChanged?(settings.shouldFloatAboveOtherApps)
+                onAlwaysOnTopChanged?(shouldFloatWindow)
             }
             if oldValue.windowScale != settings.windowScale {
                 onWindowLayoutChanged?()
@@ -32,6 +32,12 @@ public final class MirrorStore {
             }
             if oldValue.wakeScreenOnPhysicalTouch != settings.wakeScreenOnPhysicalTouch {
                 updatePhysicalTouchWakeMonitor()
+            }
+            if oldValue.phoneIndicatorMode != settings.phoneIndicatorMode || oldValue.language != settings.language {
+                updatePhoneMirroringIndicator()
+            }
+            if oldValue.autoSwitchWiFiToUSB != settings.autoSwitchWiFiToUSB {
+                updateUSBHandoffMonitor()
             }
             if oldValue.audioVolume != settings.audioVolume {
                 activeSession?.setAudioVolume(Float(settings.audioVolume))
@@ -79,6 +85,8 @@ public final class MirrorStore {
     // Zero-copy 120 Hz Metal NV12 GPU renderer (completely off the main thread!)
     public let metalRenderer = MetalVideoRenderer()
     private let physicalTouchWakeMonitor = PhysicalTouchWakeMonitor()
+    private let phoneMirroringIndicator = PhoneMirroringIndicator()
+    private let usbHandoffMonitor = USBHandoffMonitor()
 
     // Window callbacks
     public var onAlwaysOnTopChanged: ((Bool) -> Void)?
@@ -117,6 +125,10 @@ public final class MirrorStore {
 
     public var readyUSBDevice: AndroidDevice? {
         devices.first(where: { $0.transport == .usb && $0.state.isReady })
+    }
+
+    public var shouldFloatWindow: Bool {
+        settings.shouldFloatWindow(isMirroring: connectionState.isMirroring)
     }
 
     public var layoutDirection: LayoutDirection {
@@ -206,6 +218,7 @@ public final class MirrorStore {
         }
 
         stopSessionInternal(markManual: false)
+        onAlwaysOnTopChanged?(false)
         metalRenderer.clear()
 
         isPhoneScreenOff = settings.turnScreenOffOnStart
@@ -291,12 +304,15 @@ public final class MirrorStore {
         }
         stopSessionInternal(markManual: true)
         physicalTouchWakeMonitor.stop()
+        phoneMirroringIndicator.stop()
+        usbHandoffMonitor.stop()
         connectionState = .idle
         metrics = StreamMetrics()
         isPhoneScreenOff = false
         isAudioMuted = false
         batteryStatus = nil
         metalRenderer.clear()
+        onAlwaysOnTopChanged?(false)
         onWindowLayoutChanged?()
         Task { await refreshDevices(silent: true) }
     }
@@ -353,6 +369,8 @@ public final class MirrorStore {
             lastManuallyDisconnectedSerial = dev.serial
         }
         physicalTouchWakeMonitor.stop()
+        phoneMirroringIndicator.stop()
+        usbHandoffMonitor.stop()
         activeSession?.delegate = nil
         activeSession?.stop()
         activeSession = nil
@@ -465,6 +483,77 @@ public final class MirrorStore {
             Task { @MainActor [weak self] in
                 self?.wakePhoneDisplayFromPhysicalTouch()
             }
+        }
+    }
+
+    private func updatePhoneMirroringIndicator() {
+        guard connectionState.isMirroring,
+              let adb,
+              let device = activeDevice,
+              settings.phoneIndicatorMode.shouldShow(for: device.transport) else {
+            phoneMirroringIndicator.stop()
+            return
+        }
+        let macName = Host.current().localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hostDisplay = (macName?.isEmpty == false) ? macName! : "Mac"
+        let title = device.transport == .wifi ? tr("Mirroring via Wi-Fi") : tr("Mirroring via USB-C")
+        let subtitle = tr("Tap to stop · {0}", hostDisplay)
+        phoneMirroringIndicator.start(
+            serial: device.serial,
+            adb: adb,
+            title: title,
+            subtitle: subtitle,
+            appName: "Glance"
+        ) { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.stopMirroringFromPhone()
+            }
+        }
+    }
+
+    private func stopMirroringFromPhone() {
+        guard connectionState.isMirroring else { return }
+        disconnect()
+        showToast(tr("Mirroring stopped from phone"), symbol: "iphone.slash")
+    }
+
+    private func updateUSBHandoffMonitor() {
+        guard connectionState.isMirroring,
+              settings.autoSwitchWiFiToUSB,
+              let adb,
+              let device = activeDevice,
+              device.transport == .wifi else {
+            usbHandoffMonitor.stop()
+            return
+        }
+        usbHandoffMonitor.start(wifiDevice: device, adb: adb) { [weak self] usbDevice in
+            Task { @MainActor [weak self] in
+                await self?.autoSwitchWiFiSessionToUSB(usbDevice)
+            }
+        }
+    }
+
+    private func autoSwitchWiFiSessionToUSB(_ usbDevice: AndroidDevice) async {
+        guard connectionState.isMirroring,
+              settings.autoSwitchWiFiToUSB,
+              let currentWiFi = activeDevice,
+              currentWiFi.transport == .wifi else {
+            return
+        }
+        let resolvedUSB = AndroidDevice(
+            serial: usbDevice.serial,
+            state: usbDevice.state,
+            transport: .usb,
+            modelCode: usbDevice.modelCode ?? currentWiFi.modelCode,
+            productCode: usbDevice.productCode ?? currentWiFi.productCode,
+            deviceCode: usbDevice.deviceCode ?? currentWiFi.deviceCode,
+            transportId: usbDevice.transportId,
+            marketName: (usbDevice.marketName?.isEmpty == false) ? usbDevice.marketName : currentWiFi.displayName
+        )
+        connectionState = .connecting(deviceName: resolvedUSB.displayName, step: tr("Switching to USB-C…"))
+        await connect(to: resolvedUSB)
+        if connectionState.isMirroring && activeDevice?.transport == .usb {
+            showToast(tr("Switched to USB-C"), symbol: "cable.connector")
         }
     }
 
@@ -930,9 +1019,12 @@ extension MirrorStore: ScrcpySessionDelegate {
             )
             self.connectionState = .mirroring(device: updatedDevice, width: width, height: height)
             self.isAudioMuted = false
+            self.onAlwaysOnTopChanged?(self.shouldFloatWindow)
             self.onWindowLayoutChanged?()
             self.startBatteryMonitor(for: updatedDevice.serial)
             self.updatePhysicalTouchWakeMonitor()
+            self.updatePhoneMirroringIndicator()
+            self.updateUSBHandoffMonitor()
         }
     }
 
@@ -1031,6 +1123,8 @@ extension MirrorStore: ScrcpySessionDelegate {
             guard let self, self.activeSession === session else { return }
             self.activeSession = nil
             self.physicalTouchWakeMonitor.stop()
+            self.phoneMirroringIndicator.stop()
+            self.usbHandoffMonitor.stop()
             self.isPhoneScreenOff = false
             self.isAudioMuted = false
             self.batteryTask?.cancel()
@@ -1044,6 +1138,7 @@ extension MirrorStore: ScrcpySessionDelegate {
             } else {
                 self.connectionState = .idle
             }
+            self.onAlwaysOnTopChanged?(false)
             self.onWindowLayoutChanged?()
             await self.refreshDevices(silent: true)
         }

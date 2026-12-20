@@ -827,7 +827,7 @@ struct GlanceCoreTests {
         )
     }
 
-    @Test("Window floating strictly respects alwaysOnTop across all sizes including 3XL")
+    @Test("Window floating strictly requires active mirroring AND alwaysOnTop across all sizes (S–3XL)")
     func windowFloatStrictlyRespectsAlwaysOnTopAcrossAllSizes() {
         var settings = MirrorSettings()
         #expect(settings.alwaysOnTop == false)
@@ -835,10 +835,105 @@ struct GlanceCoreTests {
         for scale in WindowScalePreset.allCases {
             settings.windowScale = scale
             settings.alwaysOnTop = false
-            #expect(settings.shouldFloatAboveOtherApps == false, "Unpinned \(scale.label) must not float above other apps")
+            #expect(settings.shouldFloatWindow(isMirroring: true) == false, "Unpinned \(scale.label) must not float while mirroring")
+            #expect(settings.shouldFloatWindow(isMirroring: false) == false, "Unpinned \(scale.label) must not float while idle")
 
             settings.alwaysOnTop = true
-            #expect(settings.shouldFloatAboveOtherApps == true, "Pinned \(scale.label) must float above other apps")
+            #expect(settings.shouldFloatWindow(isMirroring: true) == true, "Pinned \(scale.label) must float while mirroring")
+            #expect(settings.shouldFloatWindow(isMirroring: false) == false, "Disconnected/idle Device Hub must NEVER stay floating even if alwaysOnTop was enabled")
         }
+    }
+
+    @Test("PhoneMirroringIndicator defaults to Wi-Fi Only, persists cleanly, and builds shell-safe Base64 commands")
+    func phoneMirroringIndicatorModesAndShellSafety() throws {
+        // Default mode is Wi-Fi Only
+        let defaults = MirrorSettings()
+        #expect(defaults.phoneIndicatorMode == .wifiOnly)
+        #expect(PhoneMirroringIndicatorMode.wifiOnly.shouldShow(for: .wifi) == true)
+        #expect(PhoneMirroringIndicatorMode.wifiOnly.shouldShow(for: .usb) == false)
+        #expect(PhoneMirroringIndicatorMode.always.shouldShow(for: .wifi) == true)
+        #expect(PhoneMirroringIndicatorMode.always.shouldShow(for: .usb) == true)
+        #expect(PhoneMirroringIndicatorMode.off.shouldShow(for: .wifi) == false)
+        #expect(PhoneMirroringIndicatorMode.off.shouldShow(for: .usb) == false)
+
+        // Legacy settings JSON without phoneIndicatorMode decodes cleanly to .wifiOnly
+        let legacyJSON = Data(#"{"codec":"h265"}"#.utf8)
+        let decoded = try JSONDecoder().decode(MirrorSettings.self, from: legacyJSON)
+        #expect(decoded.phoneIndicatorMode == .wifiOnly)
+
+        // Command builder encodes Arabic/quoted/shell-metacharacter titles safely via Base64 and installs trap '' HUP
+        let trickyTitle = "البث عبر Wi-Fi $(rm -rf /)"
+        let trickySubtitle = "Alex's \"MacBook\" & `echo`"
+        let cmd = PhoneMirroringIndicator.buildShellCommand(
+            title: trickyTitle,
+            subtitle: trickySubtitle,
+            appName: "Glance"
+        )
+        #expect(cmd.hasPrefix("trap '' HUP; CLASSPATH=/data/local/tmp/glance-indicator.jar exec app_process / com.glance.indicator.Main hold-b64 "))
+        #expect(!cmd.contains("$(rm"))
+        #expect(!cmd.contains("`echo`"))
+        #expect(cmd.contains(PhoneMirroringIndicator.encodeBase64UTF8(trickyTitle)))
+        #expect(cmd.contains(PhoneMirroringIndicator.encodeBase64UTF8(trickySubtitle)))
+
+        // Remote stop signal marker parser
+        #expect(PhoneMirroringIndicator.isRemoteStopSignalLine("GLANCE_INDICATOR_STOP_REQUESTED\r") == true)
+        #expect(PhoneMirroringIndicator.isRemoteStopSignalLine("  GLANCE_INDICATOR_STOP_REQUESTED  ") == true)
+        #expect(PhoneMirroringIndicator.isRemoteStopSignalLine("GLANCE_INDICATOR_READY") == false)
+        #expect(PhoneMirroringIndicator.isRemoteStopSignalLine("") == false)
+
+        // Bundled glance-indicator.jar is located alongside adb & scrcpy-server
+        let tools = try ToolLocator.locate()
+        #expect(tools.indicatorJarURL != nil)
+        #expect(FileManager.default.fileExists(atPath: tools.indicatorJarURL!.path))
+    }
+
+    @Test("ADBTrackDevicesFrameDecoder decodes split length-prefixed frames and empty snapshots cleanly")
+    func adbTrackDevicesFrameDecoderHandlesSplitChunks() {
+        var decoder = ADBTrackDevicesFrameDecoder()
+        let payload = "RFCX1234567            device usb:17825792X product:pa3qxxx model:SM_S938B device:pa3q transport_id:25\n"
+        let header = String(format: "%04x", payload.utf8.count)
+        let full = Data((header + payload + "0000").utf8)
+
+        // Split right through the 4-byte hex header and payload
+        let part1 = full.prefix(2)
+        let part2 = full.dropFirst(2).prefix(20)
+        let part3 = full.dropFirst(22)
+
+        #expect(decoder.push(Data(part1)).isEmpty)
+        #expect(decoder.push(Data(part2)).isEmpty)
+        let snapshots = decoder.push(Data(part3))
+        #expect(snapshots.count == 2)
+        #expect(snapshots[0].count == 1)
+        #expect(snapshots[0][0].serial == "RFCX1234567")
+        #expect(snapshots[0][0].transport == .usb)
+        #expect(snapshots[1].isEmpty)
+    }
+
+    @Test("USBHandoffStateMachine switches only on newly plugged matching USB-C device and avoids Go Wi-Fi bounce loops")
+    func usbHandoffStateMachineMatchingAndBaselineSafety() throws {
+        // Default setting is enabled & backwards compatible
+        #expect(MirrorSettings().autoSwitchWiFiToUSB == true)
+        let legacyDecoded = try JSONDecoder().decode(MirrorSettings.self, from: Data(#"{"codec":"h265"}"#.utf8))
+        #expect(legacyDecoded.autoSwitchWiFiToUSB == true)
+
+        let wifiPhone = AndroidDevice(serial: "192.168.1.42:5555", state: .device, transport: .wifi, modelCode: "SM_S938B", deviceCode: "pa3q")
+        let samePhoneUSB = AndroidDevice(serial: "RFCX1234567", state: .device, transport: .usb, modelCode: "SM_S938B", deviceCode: "pa3q")
+        let otherPhoneUSB = AndroidDevice(serial: "OTHER123456", state: .device, transport: .usb, modelCode: "SM_S938B", deviceCode: "pa3q")
+
+        // Scenario 1: Mirroring over Wi-Fi (no USB attached), another phone plugs in (ignored), then our phone plugs in -> triggers!
+        var sm1 = USBHandoffStateMachine(targetHardwareSerial: "RFCX1234567", targetModelCode: "SM_S938B", targetDeviceCode: "pa3q")
+        #expect(sm1.processSnapshot([wifiPhone]) == nil) // baseline
+        #expect(sm1.processSnapshot([wifiPhone, otherPhoneUSB]) == nil) // different hardware serial -> ignored!
+        let matched1 = sm1.processSnapshot([wifiPhone, otherPhoneUSB, samePhoneUSB])
+        #expect(matched1?.serial == "RFCX1234567")
+        #expect(sm1.processSnapshot([wifiPhone, samePhoneUSB]) == nil) // fires at most once
+
+        // Scenario 2: 1-Click "Go Wi-Fi" while cable is STILL attached -> must NOT immediately bounce back to USB!
+        var sm2 = USBHandoffStateMachine(targetHardwareSerial: "RFCX1234567", targetModelCode: "SM_S938B", targetDeviceCode: "pa3q")
+        #expect(sm2.processSnapshot([wifiPhone, samePhoneUSB]) == nil) // baseline includes already-attached cable
+        #expect(sm2.processSnapshot([wifiPhone, samePhoneUSB]) == nil) // still attached -> stays on Wi-Fi!
+        #expect(sm2.processSnapshot([wifiPhone]) == nil)               // user unplugs cable -> baseline cleared
+        let matched2 = sm2.processSnapshot([wifiPhone, samePhoneUSB])  // later plugs cable back in -> auto-switches to USB-C!
+        #expect(matched2?.serial == "RFCX1234567")
     }
 }

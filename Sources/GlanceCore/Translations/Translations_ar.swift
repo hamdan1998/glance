@@ -332,6 +332,17 @@ enum TranslationsAR {
         "Screenshot saved & copied": "تم حفظ ونسخ لقطة الشاشة",
         "Pasted to {0}": "تم اللصق في {0}",
         "Copied from {0}": "تم النسخ من {0}",
-        "Mirroring ended: {0}": "انتهى انعكاس الشاشة: {0}"
+        "Mirroring ended: {0}": "انتهى انعكاس الشاشة: {0}",
+        "Phone Indicator": "مؤشر الهاتف",
+        "Wi-Fi": "Wi-Fi",
+        "Always": "دائمًا",
+        "Off": "إيقاف",
+        "Mirroring via Wi-Fi": "البث جارٍ عبر Wi-Fi",
+        "Mirroring via USB-C": "البث جارٍ عبر USB-C",
+        "Tap to stop · {0}": "اضغط للإيقاف · {0}",
+        "Mirroring stopped from phone": "تم إيقاف البث من الهاتف",
+        "Auto-switch Wi-Fi to USB-C on plug-in": "التبديل تلقائيًا من Wi-Fi إلى USB-C عند التوصيل",
+        "Switching to USB-C…": "جارٍ التبديل إلى USB-C…",
+        "Switched to USB-C": "تم التبديل إلى USB-C"
     ]
 }

@@ -2,6 +2,23 @@
 
 All notable changes to **Glance** will be documented in this file.
 
+## [1.2.0] - 2026-12-20
+
+### Added
+- **On-Phone Mirroring Indicator with 1-Tap Stop (`Settings → Phone Indicator`)**:
+  - Displays a single, silent, native Android status-bar icon (custom monochrome phone+Mac Glance emblem) and notification labeled **Glance** with a live elapsed chronometer — with **zero Android APK installation** required (powered by a tiny 8 KB ephemeral `app_process` helper with open-source MIT code in `android-indicator/`).
+  - **1-Tap Stop from Your Phone**: Tapping the notification on your Android phone immediately collapses the shade, dismisses the notification, and cleanly disconnects mirroring on your Mac at 0% idle CPU via `NotificationListenerService.registerAsSystemService` (`REASON_CLICK`), showing a *"Mirroring stopped from phone"* toast. Tapping *"Clear all"* silently preserves the reminder while mirroring stays active, and swiping it away won't accidentally interrupt mirroring.
+  - **Bulletproof Auto-Cleanup**: Immediately dismisses the notification when Glance disconnects — and self-cancels directly on the phone even if Wi-Fi drops, your Mac sleeps, or Glance quits (`trap '' HUP` + stdin EOF).
+  - **Live Mode Picker**: Switch live between **Wi-Fi** *(default)*, **Always** *(Wi-Fi + USB-C)*, or **Off** in **Settings → Phone Indicator**, fully localized across all 8 languages.
+- **Automatic Wi-Fi → USB-C Handoff (`Settings → Auto-switch Wi-Fi to USB-C on plug-in`)**:
+  - Event-driven USB-C hot-plug monitor via local `adb track-devices -l` (`127.0.0.1:5037`, 0% idle CPU, zero Wi-Fi polling) matching your active device by exact hardware serial (`ro.serialno`).
+  - Plugging your phone into your MacBook while mirroring over Wi-Fi automatically switches the session to zero-latency USB-C (and clears the Wi-Fi phone indicator), while capturing a baseline on connect so 1-click **Go Wi-Fi** never bounces back to USB-C.
+  - Unplugging the USB-C cable later turns mirroring off cleanly as usual with no unexpected fallback to Wi-Fi.
+
+### Fixed
+- **Device Hub No Longer Stays Floating After Disconnect**: Always-on-top pinning (`Float window above other apps`) now applies strictly while actively mirroring (`isMirroring && alwaysOnTop`). Disconnecting immediately restores the Glance Device Hub to normal macOS window layering (`layer = 0`, `[.fullScreenNone]`) while remembering your pin preference for your next mirroring session.
+- **Automated Test Coverage**: Expanded unit test suite to 38 tests covering Base64 shell-safe notification commands, remote stop markers, `adb track-devices -l` chunked frame decoding, Wi-Fi → USB-C handoff baseline/matching state machine, active-mirroring-only window floating, and 100% 8-language localization key & placeholder parity.
+
 ## [1.1.2] - 2026-12-20
 
 ### Fixed

@@ -255,11 +255,30 @@ struct SettingsPopoverView: View {
 
             Divider().overlay(Color.white.opacity(0.08))
 
+            // On-Phone Mirroring Indicator (prevents forgetting active Wi-Fi mirroring)
+            HStack {
+                Text(store.tr("Phone Indicator"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.85))
+                Spacer()
+                Picker("", selection: $store.settings.phoneIndicatorMode) {
+                    ForEach(PhoneMirroringIndicatorMode.allCases) { mode in
+                        Text(store.tr(mode.shortLabel)).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 168)
+            }
+
+            Divider().overlay(Color.white.opacity(0.08))
+
             // Behavior Toggles
             VStack(alignment: .leading, spacing: 7) {
                 Toggle(store.tr("Pin top bar & FPS always visible"), isOn: $store.settings.pinTopBar)
                 Toggle(store.tr("Lock high refresh rate (120 Hz)"), isOn: $store.settings.lockPhone120Hz)
                 Toggle(store.tr("Auto-connect on USB-C plug-in"), isOn: $store.settings.autoConnectUSB)
+                Toggle(store.tr("Auto-switch Wi-Fi to USB-C on plug-in"), isOn: $store.settings.autoSwitchWiFiToUSB)
                 Toggle(store.tr("Keep phone awake while mirroring"), isOn: $store.settings.stayAwake)
                 Toggle(store.tr("Turn phone screen off on connect"), isOn: $store.settings.turnScreenOffOnStart)
                 Toggle(store.tr("Wake phone display on physical touch"), isOn: $store.settings.wakeScreenOnPhysicalTouch)

@@ -1195,7 +1195,7 @@ struct WindowBridgeView: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {
         DispatchQueue.main.async {
             if let window = nsView.window {
-                Self.applyAlwaysOnTop(store.settings.shouldFloatAboveOtherApps, to: window)
+                Self.applyAlwaysOnTop(store.shouldFloatWindow, to: window)
                 onWindowResolved(window)
             }
         }
@@ -1210,7 +1210,7 @@ struct WindowBridgeView: NSViewRepresentable {
         window.hasShadow = false
         window.isMovable = true
         window.isMovableByWindowBackground = true
-        Self.applyAlwaysOnTop(store.settings.shouldFloatAboveOtherApps, to: window)
+        Self.applyAlwaysOnTop(store.shouldFloatWindow, to: window)
 
         // Hide system titlebar buttons so our hover-reveal floating pill owns all window controls cleanly
         window.standardWindowButton(.closeButton)?.isHidden = true
@@ -1306,7 +1306,7 @@ struct WindowBridgeView: NSViewRepresentable {
             window.minSize = NSSize(width: 380, height: 560)
         }
 
-        Self.applyAlwaysOnTop(store.settings.shouldFloatAboveOtherApps, to: window)
+        Self.applyAlwaysOnTop(store.shouldFloatWindow, to: window)
 
         // Preserve horizontal center and clamp smoothly inside the target bounds frame
         let old = window.frame

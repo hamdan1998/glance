@@ -332,6 +332,17 @@ enum TranslationsTR {
         "Screenshot saved & copied": "Ekran görüntüsü kaydedildi ve kopyalandı",
         "Pasted to {0}": "{0} cihazına yapıştırıldı",
         "Copied from {0}": "{0} cihazından kopyalandı",
-        "Mirroring ended: {0}": "Yansıtma sona erdi: {0}"
+        "Mirroring ended: {0}": "Yansıtma sona erdi: {0}",
+        "Phone Indicator": "Telefon Göstergesi",
+        "Wi-Fi": "Wi-Fi",
+        "Always": "Her zaman",
+        "Off": "Kapalı",
+        "Mirroring via Wi-Fi": "Wi-Fi ile yansıtılıyor",
+        "Mirroring via USB-C": "USB-C ile yansıtılıyor",
+        "Tap to stop · {0}": "Durdurmak için dokunun · {0}",
+        "Mirroring stopped from phone": "Yansıtma telefondan durduruldu",
+        "Auto-switch Wi-Fi to USB-C on plug-in": "Takılınca Wi-Fi'den USB-C'ye otomatik geç",
+        "Switching to USB-C…": "USB-C'ye geçiliyor…",
+        "Switched to USB-C": "USB-C'ye geçildi"
     ]
 }

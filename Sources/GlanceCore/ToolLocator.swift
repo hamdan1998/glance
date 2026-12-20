@@ -3,10 +3,12 @@ import Foundation
 public struct ToolPaths: Sendable {
     public let adbURL: URL
     public let scrcpyServerURL: URL
+    public let indicatorJarURL: URL?
 
-    public init(adbURL: URL, scrcpyServerURL: URL) {
+    public init(adbURL: URL, scrcpyServerURL: URL, indicatorJarURL: URL? = nil) {
         self.adbURL = adbURL
         self.scrcpyServerURL = scrcpyServerURL
+        self.indicatorJarURL = indicatorJarURL
     }
 }
 
@@ -60,7 +62,16 @@ public enum ToolLocator {
             throw ToolLocatorError.missingScrcpyServer(searched: serverCandidates)
         }
 
-        return ToolPaths(adbURL: adbURL, scrcpyServerURL: scrcpyServerURL)
+        var foundIndicatorJar: URL?
+        for dir in candidateDirs {
+            let candidate = dir.appendingPathComponent("glance-indicator.jar")
+            if fm.fileExists(atPath: candidate.path) {
+                foundIndicatorJar = candidate
+                break
+            }
+        }
+
+        return ToolPaths(adbURL: adbURL, scrcpyServerURL: scrcpyServerURL, indicatorJarURL: foundIndicatorJar)
     }
 
     private static func buildCandidateDirectories() -> [URL] {
