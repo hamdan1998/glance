@@ -343,6 +343,7 @@ enum TranslationsTR {
         "Mirroring stopped from phone": "Yansıtma telefondan durduruldu",
         "Auto-switch Wi-Fi to USB-C on plug-in": "Takılınca Wi-Fi'den USB-C'ye otomatik geç",
         "Switching to USB-C…": "USB-C'ye geçiliyor…",
-        "Switched to USB-C": "USB-C'ye geçildi"
+        "Switched to USB-C": "USB-C'ye geçildi",
+        "More Actions": "Diğer İşlemler"
     ]
 }

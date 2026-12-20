@@ -343,6 +343,7 @@ enum TranslationsAR {
         "Mirroring stopped from phone": "تم إيقاف البث من الهاتف",
         "Auto-switch Wi-Fi to USB-C on plug-in": "التبديل تلقائيًا من Wi-Fi إلى USB-C عند التوصيل",
         "Switching to USB-C…": "جارٍ التبديل إلى USB-C…",
-        "Switched to USB-C": "تم التبديل إلى USB-C"
+        "Switched to USB-C": "تم التبديل إلى USB-C",
+        "More Actions": "المزيد من الإجراءات"
     ]
 }

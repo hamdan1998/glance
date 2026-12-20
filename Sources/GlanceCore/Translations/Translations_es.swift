@@ -343,6 +343,7 @@ enum TranslationsES {
         "Mirroring stopped from phone": "Duplicación detenida desde el teléfono",
         "Auto-switch Wi-Fi to USB-C on plug-in": "Cambiar de Wi-Fi a USB-C al conectar",
         "Switching to USB-C…": "Cambiando a USB-C…",
-        "Switched to USB-C": "Cambiado a USB-C"
+        "Switched to USB-C": "Cambiado a USB-C",
+        "More Actions": "Más acciones"
     ]
 }

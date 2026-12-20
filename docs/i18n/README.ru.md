@@ -44,7 +44,7 @@
 
 ## Загрузка и установка (macOS 14+)
 
-1. Откройте страницу **[Релизы](https://github.com/hamdan1998/glance/releases/latest)** и скачайте **`Glance-v1.2.0-macOS-universal.dmg`** (работает нативно на **Apple Silicon M1–M4** и **Intel Mac**).
+1. Откройте страницу **[Релизы](https://github.com/hamdan1998/glance/releases/latest)** и скачайте **`Glance-v1.2.1-macOS-universal.dmg`** (работает нативно на **Apple Silicon M1–M4** и **Intel Mac**).
 2. Дважды нажмите на файл `.dmg` и перетащите **Glance** в папку **Программы** (**Applications**).
 3. Запустите **Glance** из папки «Программы» или через Spotlight.
 

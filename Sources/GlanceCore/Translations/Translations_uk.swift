@@ -343,6 +343,7 @@ enum TranslationsUK {
         "Mirroring stopped from phone": "Трансляцію зупинено з телефона",
         "Auto-switch Wi-Fi to USB-C on plug-in": "Автоперехід із Wi-Fi на USB-C при підʼєднанні",
         "Switching to USB-C…": "Перехід на USB-C…",
-        "Switched to USB-C": "Перейшли на USB-C"
+        "Switched to USB-C": "Перейшли на USB-C",
+        "More Actions": "Інші дії"
     ]
 }

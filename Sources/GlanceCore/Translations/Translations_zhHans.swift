@@ -343,6 +343,7 @@ enum TranslationsZHHans {
         "Mirroring stopped from phone": "已从手机停止投屏",
         "Auto-switch Wi-Fi to USB-C on plug-in": "插入数据线时自动从 Wi-Fi 切换至 USB-C",
         "Switching to USB-C…": "正在切换至 USB-C…",
-        "Switched to USB-C": "已切换至 USB-C"
+        "Switched to USB-C": "已切换至 USB-C",
+        "More Actions": "更多操作"
     ]
 }

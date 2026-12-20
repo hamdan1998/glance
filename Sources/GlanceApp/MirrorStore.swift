@@ -27,9 +27,6 @@ public final class MirrorStore {
             if oldValue.windowScale != settings.windowScale {
                 onWindowLayoutChanged?()
             }
-            if oldValue.pinTopBar != settings.pinTopBar {
-                onWindowLayoutChanged?()
-            }
             if oldValue.wakeScreenOnPhysicalTouch != settings.wakeScreenOnPhysicalTouch {
                 updatePhysicalTouchWakeMonitor()
             }

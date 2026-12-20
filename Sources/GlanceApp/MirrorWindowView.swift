@@ -7,6 +7,7 @@ struct MirrorWindowView: View {
     @ViewState private var showTopHUD = false
     @ViewState private var showBottomHUD = false
     @ViewState private var showSetupGuide = false
+    @ViewState private var isShowingTopOverflowPopover = false
     @ViewState private var hostWindow: NSWindow?
 
     // Tight margins so the phone display maximizes screen real estate
@@ -83,15 +84,22 @@ struct MirrorWindowView: View {
                 || store.isShowingSettingsPopover
                 || store.isShowingTransferPopover
                 || store.isShowingToolsPopover
+                || isShowingTopOverflowPopover
                 || store.isRecording
             let isBottomVisible = showBottomHUD || store.isShowingAppLauncherPopover
 
             if isEdgeToEdge {
-                // 2XL & 3XL Edge-to-Edge Cinema Layout:
+                // 2XL & 3XL Cinema Layout:
                 // - Dedicated empty draggable header strip right above the FPS & battery bar so you can
                 //   press-and-hold there to move the window smoothly left, right, up, and down.
-                // - When Top Bar is pinned: reserves a sleek strip above the phone so FPS & controls never overlap apps.
+                // - Top HUD strip ALWAYS lives strictly ABOVE the phone frame (pinned or auto-hide) so it never
+                //   overlaps Android's status bar, battery, or notification pull-down zone.
                 let edgeMargin: CGFloat = 10
+                let topBarWidth = max(210, geo.size.width - edgeMargin * 2)
+                let bottomBarWidth = max(210, geo.size.width - edgeMargin * 2)
+                let phoneMaxW = max(200, geo.size.width - edgeMargin * 2)
+                let phoneMaxH = max(260, geo.size.height - Self.topDragZoneHeight - Self.topChromeStripHeight - 6)
+
                 VStack(spacing: 0) {
                     // Empty top area above FPS & battery — solid drag handle in all 4 directions
                     WindowDragHandle()
@@ -100,43 +108,33 @@ struct MirrorWindowView: View {
                         .help(store.tr("Press and hold to move window"))
 
                     VStack(spacing: 3) {
-                        if isTopPinned {
-                            floatingTopBar(device: device)
-                                .padding(.horizontal, edgeMargin)
-                                .frame(height: Self.topChromeStripHeight)
+                        ZStack {
+                            WindowDragHandle()
+                            if isTopVisible {
+                                floatingTopBar(device: device, availableWidth: topBarWidth)
+                                    .padding(.horizontal, edgeMargin)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                            } else {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.22))
+                                    .frame(width: 44, height: 3.5)
+                                    .padding(.top, 10)
+                                    .allowsHitTesting(false)
+                            }
                         }
+                        .frame(width: geo.size.width, height: Self.topChromeStripHeight)
+                        .animation(.spring(response: 0.22, dampingFraction: 0.88), value: isTopVisible)
 
                         ZStack {
                             DeviceFrameView(store: store)
                                 .environment(\.layoutDirection, .leftToRight)
-                                .frame(
-                                    maxWidth: max(200, geo.size.width - edgeMargin * 2),
-                                    maxHeight: max(260, geo.size.height - Self.topDragZoneHeight - (isTopPinned ? Self.topChromeStripHeight + 6 : 4))
-                                )
+                                .frame(maxWidth: phoneMaxW, maxHeight: phoneMaxH)
 
                             VStack {
-                                if !isTopPinned {
-                                    ZStack {
-                                        if isTopVisible {
-                                            floatingTopBar(device: device)
-                                                .padding(.horizontal, edgeMargin + 6)
-                                                .padding(.top, 6)
-                                                .transition(.opacity.combined(with: .move(edge: .top)))
-                                        } else {
-                                            Capsule()
-                                                .fill(Color.white.opacity(0.24))
-                                                .frame(width: 44, height: 3.5)
-                                                .padding(.top, 5)
-                                                .allowsHitTesting(false)
-                                        }
-                                    }
-                                    .animation(.spring(response: 0.22, dampingFraction: 0.88), value: isTopVisible)
-                                }
-
                                 Spacer()
 
                                 if isBottomVisible {
-                                    floatingBottomNavPill
+                                    floatingBottomNavPill(availableWidth: bottomBarWidth)
                                         .padding(.bottom, 10)
                                         .transition(.opacity.combined(with: .move(edge: .bottom)))
                                 }
@@ -145,11 +143,14 @@ struct MirrorWindowView: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, 3)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
                 .onContinuousHover { phase in
                     switch phase {
                     case .active(let pt):
-                        let topZone = isTopPinned || pt.y <= (isTopVisible ? (Self.topDragZoneHeight + 56) : (Self.topDragZoneHeight + 22))
+                        // Strictly above the phone display so grabbing Android notifications never activates the top bar
+                        let topZone = isTopPinned || pt.y <= (Self.topDragZoneHeight + Self.topChromeStripHeight)
                         let bottomZone = pt.y >= geo.size.height - (isBottomVisible ? 54 : 24)
                         if showTopHUD != topZone { showTopHUD = topZone }
                         if showBottomHUD != bottomZone { showBottomHUD = bottomZone }
@@ -159,8 +160,11 @@ struct MirrorWindowView: View {
                     }
                 }
             } else {
-                // S / M / L / XL: Dedicated draggable top header + transparent hover strips above & below the phone
-                let phoneMaxW = max(200, geo.size.width - Self.floatingShadowMargin * 2)
+                // S / M / L / XL: Dedicated draggable top header + transparent hover strips above & below the phone.
+                // Strict width clamping prevents hover bars from ever widening or shifting narrow portrait windows!
+                let horizontalPad: CGFloat = geo.size.width < 320 ? 6 : Self.floatingShadowMargin
+                let barAvailableWidth = max(210, geo.size.width - horizontalPad * 2)
+                let phoneMaxW = max(180, geo.size.width - Self.floatingShadowMargin * 2)
                 let phoneMaxH = max(240, geo.size.height - Self.topDragZoneHeight - Self.topChromeStripHeight - Self.bottomChromeStripHeight - 6)
 
                 VStack(spacing: 0) {
@@ -173,8 +177,8 @@ struct MirrorWindowView: View {
                         ZStack {
                             WindowDragHandle()
                             if isTopVisible {
-                                floatingTopBar(device: device)
-                                    .padding(.horizontal, Self.floatingShadowMargin)
+                                floatingTopBar(device: device, availableWidth: barAvailableWidth)
+                                    .padding(.horizontal, horizontalPad)
                                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
                             } else {
                                 Capsule()
@@ -184,8 +188,7 @@ struct MirrorWindowView: View {
                                     .allowsHitTesting(false)
                             }
                         }
-                        .frame(height: Self.topChromeStripHeight)
-                        .frame(maxWidth: .infinity)
+                        .frame(width: geo.size.width, height: Self.topChromeStripHeight)
                         .animation(.spring(response: 0.22, dampingFraction: 0.88), value: isTopVisible)
 
                         DeviceFrameView(store: store)
@@ -194,22 +197,23 @@ struct MirrorWindowView: View {
 
                         ZStack {
                             if isBottomVisible {
-                                floatingBottomNavPill
+                                floatingBottomNavPill(availableWidth: barAvailableWidth)
                                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
                             }
                         }
-                        .frame(height: Self.bottomChromeStripHeight)
-                        .frame(maxWidth: .infinity)
+                        .frame(width: geo.size.width, height: Self.bottomChromeStripHeight)
                         .contentShape(Rectangle())
                         .animation(.spring(response: 0.22, dampingFraction: 0.88), value: isBottomVisible)
                     }
                 }
                 .padding(.bottom, 2)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .clipped()
                 .onContinuousHover { phase in
                     switch phase {
                     case .active(let pt):
-                        let topZone = pt.y <= Self.topDragZoneHeight + Self.topChromeStripHeight + 12
+                        // Strictly above the phone display so grabbing Android notifications never activates the top bar
+                        let topZone = isTopPinned || pt.y <= (Self.topDragZoneHeight + Self.topChromeStripHeight)
                         let bottomZone = pt.y >= geo.size.height - (Self.bottomChromeStripHeight + 12)
                         if showTopHUD != topZone { showTopHUD = topZone }
                         if showBottomHUD != bottomZone { showBottomHUD = bottomZone }
@@ -223,8 +227,13 @@ struct MirrorWindowView: View {
         .ignoresSafeArea(.container, edges: .top)
     }
 
-    private func floatingTopBar(device: AndroidDevice) -> some View {
-        HStack(spacing: 8) {
+    private func floatingTopBar(device: AndroidDevice, availableWidth: CGFloat) -> some View {
+        let tier = MirrorTopBarLayoutTier.forAvailableWidth(availableWidth)
+        let isCompact = (tier == .compact)
+        let isMedium = (tier == .medium)
+        let isFull = (tier == .full)
+
+        return HStack(spacing: isCompact ? 5 : 8) {
             // Native-style macOS Traffic Lights (Close = Disconnect, Yellow = Minimize, Green = Cycle Size)
             TrafficLightCluster(
                 onClose: { store.disconnect() },
@@ -235,53 +244,62 @@ struct MirrorWindowView: View {
                 zoomHelp: store.tr("Cycle Phone Size (S / M / L / XL / 2XL / 3XL)")
             )
 
-            // Center draggable status pill (drag here or above to reposition the window)
+            // Center draggable status pill (adapts cleanly on S/M without ever pushing Settings off-screen)
             ZStack {
                 WindowDragHandle()
-                HStack(spacing: 5) {
+                HStack(spacing: isCompact ? 3.5 : 5) {
                     if store.isRecording {
                         Circle()
                             .fill(Color.red)
-                            .frame(width: 7, height: 7)
+                            .frame(width: 6.5, height: 6.5)
                             .shadow(color: .red.opacity(0.85), radius: 4)
-                        Text("\(Self.formatDuration(store.recordingElapsedSeconds)) · \(Int(round(store.metrics.fps))) fps")
-                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        Text(isFull
+                            ? "\(Self.formatDuration(store.recordingElapsedSeconds)) · \(Int(round(store.metrics.fps))) fps"
+                            : Self.formatCompactDuration(store.recordingElapsedSeconds))
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(.red)
                     } else {
                         Circle()
                             .fill(Color.green)
-                            .frame(width: 6.5, height: 6.5)
+                            .frame(width: 6, height: 6)
                             .shadow(color: .green.opacity(0.8), radius: 3)
-                        Image(systemName: device.transport.symbolName)
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.82))
-                        Text("\(Int(round(store.metrics.fps))) fps")
+                        if isFull {
+                            Image(systemName: device.transport.symbolName)
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.82))
+                        }
+                        Text(isFull ? "\(Int(round(store.metrics.fps))) fps" : "\(Int(round(store.metrics.fps)))")
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                             .foregroundStyle(.white.opacity(0.94))
                     }
-                    if let battery = store.batteryStatus {
+                    if isFull, let battery = store.batteryStatus {
                         HStack(spacing: 2.5) {
                             Image(systemName: battery.symbolName)
                                 .font(.system(size: 9.5))
                                 .foregroundStyle(battery.isCharging ? .green : (battery.level <= 20 ? .orange : .white.opacity(0.65)))
                             Text("\(battery.level)%")
                                 .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                                .lineLimit(1)
                                 .foregroundStyle(.white.opacity(0.62))
                         }
                     }
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, isCompact ? 2 : 4)
                 .allowsHitTesting(false)
             }
-            .frame(maxWidth: .infinity)
+            .frame(minWidth: 28, maxWidth: .infinity)
             .frame(height: 24)
             .help(topStatusTooltip(device: device))
 
-            // Compact quick actions
-            HStack(spacing: 2.5) {
-                if store.settings.audioMode.forwardsToMac {
+            // Responsive quick actions — Settings, Pin, and essential controls ALWAYS stay 100% visible!
+            HStack(spacing: isCompact ? 2 : 2.5) {
+                if (isFull || isMedium) && store.settings.audioMode.forwardsToMac {
                     ToolbarIconButton(
                         symbol: store.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                         help: store.isAudioMuted ? store.tr("Unmute MacBook Audio (⇧⌘M)") : store.tr("Mute MacBook Audio (⇧⌘M)"),
@@ -291,83 +309,93 @@ struct MirrorWindowView: View {
                     }
                 }
 
-                ToolbarIconButton(
-                    symbol: store.isRecording ? "stop.circle.fill" : "record.circle",
-                    help: store.isRecording ? store.tr("Stop Recording MP4 (⇧⌘E)") : store.tr("Record Screen + Audio to MP4 (⇧⌘E)"),
-                    isDestructive: store.isRecording
-                ) {
-                    Task { await store.toggleRecording() }
-                }
-
-                ToolbarIconButton(
-                    symbol: "arrow.up.arrow.down.circle",
-                    help: store.tr("Send / Pull Files & Links (⇧⌘U)"),
-                    isActive: store.isShowingTransferPopover,
-                    isSpinning: store.isTransferringFiles
-                ) {
-                    store.isShowingTransferPopover.toggle()
-                }
-                .popover(isPresented: $store.isShowingTransferPopover, arrowEdge: .bottom) {
-                    TransferPopoverView(store: store)
-                        .environment(\.layoutDirection, store.layoutDirection)
-                }
-
-                ToolbarIconButton(
-                    symbol: "wand.and.stars",
-                    help: store.tr("Device Tools — Live OCR, Dark Mode, Media & Controls"),
-                    isActive: store.isShowingToolsPopover,
-                    isSpinning: store.isRunningOCR
-                ) {
-                    store.isShowingToolsPopover.toggle()
-                }
-                .popover(isPresented: $store.isShowingToolsPopover, arrowEdge: .bottom) {
-                    DeviceToolsPopoverView(store: store)
-                        .environment(\.layoutDirection, store.layoutDirection)
-                }
-
-                if device.transport == .usb {
+                if isFull || (isCompact && store.isRecording) {
                     ToolbarIconButton(
-                        symbol: "wifi",
-                        help: store.tr("Switch to Wireless Wi-Fi Mode"),
-                        isSpinning: store.isSwitchingToWiFi
+                        symbol: store.isRecording ? "stop.circle.fill" : "record.circle",
+                        help: store.isRecording ? store.tr("Stop Recording MP4 (⇧⌘E)") : store.tr("Record Screen + Audio to MP4 (⇧⌘E)"),
+                        isDestructive: store.isRecording
                     ) {
-                        Task {
-                            do {
-                                _ = try await store.switchUSBToWiFi(sourceDevice: device, autoMirrorAfter: true)
-                            } catch {
-                                store.showToast(error.localizedDescription, symbol: "exclamationmark.triangle.fill")
+                        Task { await store.toggleRecording() }
+                    }
+                }
+
+                if isFull || isMedium {
+                    ToolbarIconButton(
+                        symbol: "arrow.up.arrow.down.circle",
+                        help: store.tr("Send / Pull Files & Links (⇧⌘U)"),
+                        isActive: store.isShowingTransferPopover,
+                        isSpinning: store.isTransferringFiles
+                    ) {
+                        store.isShowingTransferPopover.toggle()
+                    }
+                    .popover(isPresented: $store.isShowingTransferPopover, arrowEdge: .bottom) {
+                        TransferPopoverView(store: store)
+                            .environment(\.layoutDirection, store.layoutDirection)
+                    }
+
+                    ToolbarIconButton(
+                        symbol: "wand.and.stars",
+                        help: store.tr("Device Tools — Live OCR, Dark Mode, Media & Controls"),
+                        isActive: store.isShowingToolsPopover,
+                        isSpinning: store.isRunningOCR
+                    ) {
+                        store.isShowingToolsPopover.toggle()
+                    }
+                    .popover(isPresented: $store.isShowingToolsPopover, arrowEdge: .bottom) {
+                        DeviceToolsPopoverView(store: store)
+                            .environment(\.layoutDirection, store.layoutDirection)
+                    }
+                }
+
+                if isFull {
+                    if device.transport == .usb {
+                        ToolbarIconButton(
+                            symbol: "wifi",
+                            help: store.tr("Switch to Wireless Wi-Fi Mode"),
+                            isSpinning: store.isSwitchingToWiFi
+                        ) {
+                            Task {
+                                do {
+                                    _ = try await store.switchUSBToWiFi(sourceDevice: device, autoMirrorAfter: true)
+                                } catch {
+                                    store.showToast(error.localizedDescription, symbol: "exclamationmark.triangle.fill")
+                                }
                             }
                         }
+                    } else if device.isMDNSWireless {
+                        ToolbarIconButton(
+                            symbol: "bolt.fill",
+                            help: store.tr("Boost to High-Speed Direct Wi-Fi (6× faster than TLS)"),
+                            isActive: true,
+                            isSpinning: store.isSwitchingToWiFi
+                        ) {
+                            Task { await store.boostSlowWiFiToDirectTCP(device: device) }
+                        }
                     }
-                } else if device.isMDNSWireless {
+                }
+
+                if !(isCompact && store.isRecording) {
                     ToolbarIconButton(
-                        symbol: "bolt.fill",
-                        help: store.tr("Boost to High-Speed Direct Wi-Fi (6× faster than TLS)"),
-                        isActive: true,
-                        isSpinning: store.isSwitchingToWiFi
+                        symbol: store.isPhoneScreenOff ? "moon.fill" : "sun.max",
+                        help: store.isPhoneScreenOff ? store.tr("Turn Phone Screen On (⌥⌘O)") : store.tr("Turn Phone Screen Off (⌥⌘O)"),
+                        isActive: store.isPhoneScreenOff
                     ) {
-                        Task { await store.boostSlowWiFiToDirectTCP(device: device) }
+                        store.togglePhoneScreenPower()
                     }
                 }
 
-                ToolbarIconButton(
-                    symbol: store.isPhoneScreenOff ? "moon.fill" : "sun.max",
-                    help: store.isPhoneScreenOff ? store.tr("Turn Phone Screen On (⌥⌘O)") : store.tr("Turn Phone Screen Off (⌥⌘O)"),
-                    isActive: store.isPhoneScreenOff
-                ) {
-                    store.togglePhoneScreenPower()
-                }
-
-                ToolbarIconButton(
-                    symbol: store.settings.pinTopBar ? "menubar.dock.rectangle.badge.record" : "menubar.rectangle",
-                    help: store.settings.pinTopBar ? store.tr("Unpin Top Bar (Auto-Hide) (⌥⌘P)") : store.tr("Pin Top Bar & FPS Always Visible (⌥⌘P)"),
-                    isActive: store.settings.pinTopBar
-                ) {
-                    store.settings.pinTopBar.toggle()
-                    store.showToast(
-                        store.settings.pinTopBar ? store.tr("Top bar & FPS pinned visible") : store.tr("Top bar set to auto-hide"),
-                        symbol: store.settings.pinTopBar ? "menubar.rectangle" : "eye.slash"
-                    )
+                if isFull {
+                    ToolbarIconButton(
+                        symbol: store.settings.pinTopBar ? "menubar.dock.rectangle.badge.record" : "menubar.rectangle",
+                        help: store.settings.pinTopBar ? store.tr("Unpin Top Bar (Auto-Hide) (⌥⌘P)") : store.tr("Pin Top Bar & FPS Always Visible (⌥⌘P)"),
+                        isActive: store.settings.pinTopBar
+                    ) {
+                        store.settings.pinTopBar.toggle()
+                        store.showToast(
+                            store.settings.pinTopBar ? store.tr("Top bar & FPS pinned visible") : store.tr("Top bar set to auto-hide"),
+                            symbol: store.settings.pinTopBar ? "menubar.rectangle" : "eye.slash"
+                        )
+                    }
                 }
 
                 ToolbarIconButton(
@@ -376,6 +404,42 @@ struct MirrorWindowView: View {
                     isActive: store.settings.alwaysOnTop
                 ) {
                     store.settings.alwaysOnTop.toggle()
+                }
+
+                if !isFull {
+                    ToolbarIconButton(
+                        symbol: "ellipsis",
+                        help: store.tr("More Actions"),
+                        isActive: isShowingTopOverflowPopover || (isCompact && (store.isShowingTransferPopover || store.isShowingToolsPopover)),
+                        isSpinning: isCompact && (store.isTransferringFiles || store.isRunningOCR || store.isSwitchingToWiFi)
+                    ) {
+                        isShowingTopOverflowPopover.toggle()
+                    }
+                    .popover(isPresented: $isShowingTopOverflowPopover, arrowEdge: .bottom) {
+                        topBarOverflowPopover(device: device, tier: tier)
+                            .environment(\.layoutDirection, store.layoutDirection)
+                    }
+                    .background {
+                        Color.clear
+                            .popover(isPresented: Binding(
+                                get: { isCompact && store.isShowingTransferPopover },
+                                set: { if !$0 { store.isShowingTransferPopover = false } }
+                            ), arrowEdge: .bottom) {
+                                TransferPopoverView(store: store)
+                                    .environment(\.layoutDirection, store.layoutDirection)
+                            }
+                    }
+                    .overlay {
+                        Color.clear
+                            .allowsHitTesting(false)
+                            .popover(isPresented: Binding(
+                                get: { isCompact && store.isShowingToolsPopover },
+                                set: { if !$0 { store.isShowingToolsPopover = false } }
+                            ), arrowEdge: .bottom) {
+                                DeviceToolsPopoverView(store: store)
+                                    .environment(\.layoutDirection, store.layoutDirection)
+                            }
+                    }
                 }
 
                 ToolbarIconButton(
@@ -389,10 +453,12 @@ struct MirrorWindowView: View {
                         .environment(\.layoutDirection, store.layoutDirection)
                 }
             }
+            .layoutPriority(2)
         }
         .environment(\.layoutDirection, .leftToRight)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, isCompact ? 7 : 10)
         .padding(.vertical, 6)
+        .frame(width: availableWidth)
         .background {
             ZStack {
                 Capsule().fill(.ultraThinMaterial)
@@ -408,24 +474,151 @@ struct MirrorWindowView: View {
         .shadow(color: .black.opacity(0.42), radius: 14, y: 6)
     }
 
-    private var floatingBottomNavPill: some View {
-        HStack(spacing: 3) {
-            NavPillButton(symbol: "chevron.backward", help: store.tr("Back (Right-Click / Esc)")) {
+    private func topBarOverflowPopover(device: AndroidDevice, tier: MirrorTopBarLayoutTier) -> some View {
+        let isCompact = (tier == .compact)
+        return VStack(alignment: .leading, spacing: 4) {
+            if isCompact && store.settings.audioMode.forwardsToMac {
+                overflowActionRow(
+                    title: store.isAudioMuted ? store.tr("Unmute MacBook Audio") : store.tr("Mute MacBook Audio"),
+                    symbol: store.isAudioMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
+                ) {
+                    isShowingTopOverflowPopover = false
+                    store.toggleAudioMute()
+                }
+            }
+
+            if !isCompact || !store.isRecording {
+                overflowActionRow(
+                    title: store.isRecording ? store.tr("Stop Recording MP4") : store.tr("Record Screen to MP4"),
+                    symbol: store.isRecording ? "stop.circle.fill" : "record.circle",
+                    isDestructive: store.isRecording
+                ) {
+                    isShowingTopOverflowPopover = false
+                    Task { await store.toggleRecording() }
+                }
+            }
+
+            if isCompact && store.isRecording {
+                overflowActionRow(
+                    title: store.isPhoneScreenOff ? store.tr("Turn Phone Screen On") : store.tr("Turn Phone Screen Off"),
+                    symbol: store.isPhoneScreenOff ? "sun.max" : "moon.fill"
+                ) {
+                    isShowingTopOverflowPopover = false
+                    store.togglePhoneScreenPower()
+                }
+            }
+
+            if isCompact {
+                overflowActionRow(
+                    title: store.tr("Quick Transfer"),
+                    symbol: "arrow.up.arrow.down.circle"
+                ) {
+                    isShowingTopOverflowPopover = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                        store.isShowingTransferPopover = true
+                    }
+                }
+
+                overflowActionRow(
+                    title: store.tr("Device Tools"),
+                    symbol: "wand.and.stars"
+                ) {
+                    isShowingTopOverflowPopover = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                        store.isShowingToolsPopover = true
+                    }
+                }
+            }
+
+            if device.transport == .usb {
+                overflowActionRow(
+                    title: store.tr("Switch to Wireless Wi-Fi"),
+                    symbol: "wifi"
+                ) {
+                    isShowingTopOverflowPopover = false
+                    Task {
+                        do {
+                            _ = try await store.switchUSBToWiFi(sourceDevice: device, autoMirrorAfter: true)
+                        } catch {
+                            store.showToast(error.localizedDescription, symbol: "exclamationmark.triangle.fill")
+                        }
+                    }
+                }
+            } else if device.isMDNSWireless {
+                overflowActionRow(
+                    title: store.tr("Boost to High-Speed Direct Wi-Fi (6× faster than TLS)"),
+                    symbol: "bolt.fill"
+                ) {
+                    isShowingTopOverflowPopover = false
+                    Task { await store.boostSlowWiFiToDirectTCP(device: device) }
+                }
+            }
+
+            overflowActionRow(
+                title: store.settings.pinTopBar ? store.tr("Unpin Top Bar (Auto-Hide)") : store.tr("Pin Top Bar & FPS Visible"),
+                symbol: "menubar.rectangle"
+            ) {
+                isShowingTopOverflowPopover = false
+                store.settings.pinTopBar.toggle()
+                store.showToast(
+                    store.settings.pinTopBar ? store.tr("Top bar & FPS pinned visible") : store.tr("Top bar set to auto-hide"),
+                    symbol: store.settings.pinTopBar ? "menubar.rectangle" : "eye.slash"
+                )
+            }
+        }
+        .padding(8)
+        .frame(width: 232)
+        .preferredColorScheme(.dark)
+    }
+
+    private func overflowActionRow(
+        title: String,
+        symbol: String,
+        isDestructive: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .medium))
+                    .frame(width: 16)
+                    .foregroundStyle(isDestructive ? .red : .white.opacity(0.86))
+                Text(title)
+                    .font(.system(size: 12))
+                    .foregroundStyle(isDestructive ? .red : .white.opacity(0.92))
+                    .lineLimit(1)
+                Spacer()
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func floatingBottomNavPill(availableWidth: CGFloat) -> some View {
+        let isTight = availableWidth < 336
+        let buttonWidth: CGFloat = isTight ? max(22, min(30, floor((availableWidth - 26) / 8.0))) : 34
+        let spacing: CGFloat = isTight ? 1 : 3
+        let hPad: CGFloat = isTight ? 6 : 10
+
+        return HStack(spacing: spacing) {
+            NavPillButton(symbol: "chevron.backward", help: store.tr("Back (Right-Click / Esc)"), buttonWidth: buttonWidth) {
                 store.activeSession?.sendBackOrWake()
             }
-            NavPillButton(symbol: "circle", help: store.tr("Home")) {
+            NavPillButton(symbol: "circle", help: store.tr("Home"), buttonWidth: buttonWidth) {
                 store.activeSession?.sendHome()
             }
-            NavPillButton(symbol: "square.on.square", help: store.tr("Recents")) {
+            NavPillButton(symbol: "square.on.square", help: store.tr("Recents"), buttonWidth: buttonWidth) {
                 store.activeSession?.sendRecents()
             }
 
             Divider()
                 .frame(height: 14)
                 .overlay(Color.white.opacity(0.18))
-                .padding(.horizontal, 3)
+                .padding(.horizontal, isTight ? 1.5 : 3)
 
-            NavPillButton(symbol: "square.grid.2x2", help: store.tr("Quick App Launcher (⌘K)")) {
+            NavPillButton(symbol: "square.grid.2x2", help: store.tr("Quick App Launcher (⌘K)"), buttonWidth: buttonWidth) {
                 store.isShowingAppLauncherPopover.toggle()
             }
             .popover(isPresented: $store.isShowingAppLauncherPopover, arrowEdge: .top) {
@@ -433,25 +626,26 @@ struct MirrorWindowView: View {
                     .environment(\.layoutDirection, store.layoutDirection)
             }
 
-            NavPillButton(symbol: "text.viewfinder", help: store.tr("Copy Text / 2FA Code from Screen (⇧⌘T)")) {
+            NavPillButton(symbol: "text.viewfinder", help: store.tr("Copy Text / 2FA Code from Screen (⇧⌘T)"), buttonWidth: buttonWidth) {
                 Task { await store.copyTextFromScreenOCR() }
             }
 
-            NavPillButton(symbol: "camera", help: store.tr("Capture Lossless Screenshot (⇧⌘S)")) {
+            NavPillButton(symbol: "camera", help: store.tr("Capture Lossless Screenshot (⇧⌘S)"), buttonWidth: buttonWidth) {
                 Task { await store.takeScreenshot() }
             }
 
-            NavPillButton(symbol: "rotate.right", help: store.tr("Rotate Display (⌘R)")) {
+            NavPillButton(symbol: "rotate.right", help: store.tr("Rotate Display (⌘R)"), buttonWidth: buttonWidth) {
                 store.activeSession?.sendRotate()
             }
 
-            NavPillButton(symbol: "bell.badge", help: store.tr("Notifications (⌘N)")) {
+            NavPillButton(symbol: "bell.badge", help: store.tr("Notifications (⌘N)"), buttonWidth: buttonWidth) {
                 store.activeSession?.expandNotifications()
             }
         }
         .environment(\.layoutDirection, .leftToRight)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, hPad)
         .padding(.vertical, 5)
+        .frame(maxWidth: availableWidth)
         .background(.ultraThinMaterial, in: Capsule())
         .background(Color.black.opacity(0.48), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.75))
@@ -1035,6 +1229,12 @@ struct MirrorWindowView: View {
         let secs = totalSeconds % 60
         return String(format: "REC %d:%02d", mins, secs)
     }
+
+    private static func formatCompactDuration(_ totalSeconds: Int) -> String {
+        let mins = totalSeconds / 60
+        let secs = totalSeconds % 60
+        return String(format: "%d:%02d", mins, secs)
+    }
 }
 
 // MARK: - Native-Style Floating Traffic Light Dots
@@ -1157,6 +1357,7 @@ struct ToolbarIconButton: View {
 struct NavPillButton: View {
     let symbol: String
     let help: String
+    var buttonWidth: CGFloat = 34
     let action: () -> Void
 
     @ViewState private var isHovered = false
@@ -1164,9 +1365,9 @@ struct NavPillButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: buttonWidth < 28 ? 11 : 12, weight: .medium))
                 .foregroundStyle(.white.opacity(isHovered ? 1.0 : 0.78))
-                .frame(width: 34, height: 26)
+                .frame(width: buttonWidth, height: 26)
                 .background(isHovered ? Color.white.opacity(0.16) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
@@ -1264,7 +1465,7 @@ struct WindowBridgeView: NSViewRepresentable {
         let padW: CGFloat = preset.isEdgeToEdge ? 20 : (MirrorWindowView.floatingShadowMargin * 2)
         let padH: CGFloat
         if preset.isEdgeToEdge {
-            padH = MirrorWindowView.topDragZoneHeight + (store.settings.pinTopBar ? (MirrorWindowView.topChromeStripHeight + 6) : 4)
+            padH = MirrorWindowView.topDragZoneHeight + MirrorWindowView.topChromeStripHeight + 6
         } else {
             padH = MirrorWindowView.topDragZoneHeight + MirrorWindowView.topChromeStripHeight + MirrorWindowView.bottomChromeStripHeight + 8
         }
@@ -1297,7 +1498,7 @@ struct WindowBridgeView: NSViewRepresentable {
                 targetSize = NSSize(width: round(phoneW + padW), height: round(finalPhoneH + padH))
             }
 
-            window.minSize = NSSize(width: 260, height: 420)
+            window.minSize = NSSize(width: min(230, targetSize.width), height: min(380, targetSize.height))
             window.contentAspectRatio = targetSize
         } else {
             window.resizeIncrements = NSSize(width: 1, height: 1)

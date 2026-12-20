@@ -296,8 +296,8 @@ public enum WindowScalePreset: Double, CaseIterable, Codable, Identifiable, Send
         }
     }
 
-    /// 2XL and 3XL remove permanent vertical chrome strips so the mirrored screen fills
-    /// virtually 100% of your MacBook height (hover controls float neatly inside the edges).
+    /// 2XL and 3XL remove the bottom chrome strip so the mirrored screen fills virtually 100% of
+    /// your MacBook height while keeping the floating top bar strictly above the phone frame.
     public var isEdgeToEdge: Bool {
         self == .doubleXL || self == .tripleXL
     }
@@ -566,6 +566,35 @@ public enum MirrorConnectionState: Equatable, Sendable {
     public var isConnecting: Bool {
         if case .connecting = self { return true }
         return false
+    }
+}
+
+/// Responsive layout tier for the floating mirror top bar so it NEVER overflows narrow
+/// portrait windows (`S` / `M` / `L`) or shifts/clips the mirrored phone frame on hover.
+public enum MirrorTopBarLayoutTier: Equatable, Sendable {
+    /// Narrow windows (`< 330 pt`, e.g., `S` and compact `M`): compact FPS badge + essential
+    /// controls (`Screen Off`, `Pin`, `More ···`, `Settings`) — guaranteed <= 212 pt intrinsic width.
+    case compact
+    /// Medium windows (`330..<430 pt`, e.g., `M` / `L` / compact `XL`): compact FPS badge +
+    /// primary actions + `More ···` overflow — guaranteed <= 295 pt intrinsic width.
+    case medium
+    /// Wide windows (`>= 430 pt`, e.g., `XL` / `2XL` / `3XL` / Landscape): full telemetry pill
+    /// and all quick-action buttons inline.
+    case full
+
+    public static func forAvailableWidth(_ width: CGFloat) -> MirrorTopBarLayoutTier {
+        if width < 330 { return .compact }
+        if width < 430 { return .medium }
+        return .full
+    }
+
+    /// Maximum horizontal width needed by the controls in this tier (excluding flexible spacer).
+    public var minimumControlWidth: CGFloat {
+        switch self {
+        case .compact: return 212
+        case .medium: return 295
+        case .full: return 426
+        }
     }
 }
 

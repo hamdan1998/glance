@@ -2,6 +2,19 @@
 
 All notable changes to **Glance** will be documented in this file.
 
+## [1.2.1] - 2026-12-20
+
+### Fixed
+- **Width-Adaptive Hover Bars on Small & Medium (`S` / `M`) Windows**:
+  - Added a 3-tier responsive layout (`MirrorTopBarLayoutTier`: `.compact`, `.medium`, `.full`) for `floatingTopBar` and `floatingBottomNavPill` with strict `GeometryReader` bounds locking so hovering the top bar on narrow portrait windows never shifts, widens, or clips the right side of the panel or mirrored phone display.
+  - On narrow widths, essential controls (Traffic Lights, live FPS, Screen Off, Pin, and Settings) always stay 100% visible while secondary actions fold cleanly into a localized **`···` (`More Actions`)** popover across all 8 languages.
+  - Relaxed `window.minSize` on narrow scales so `S` portrait windows keep their exact target aspect ratio without horizontal clipping.
+- **Non-Overlapping Top Bar Strictly Above the Phone on `2XL` & `3XL`**:
+  - Moved the `2XL` and `3XL` floating top bar into a dedicated header strip strictly **above** `DeviceFrameView` in both auto-hide and pinned modes so it never overlays the phone's top status bar, battery indicator, or Android notification pull-down zone.
+  - Tightened top hover activation across all sizes (`S`–`3XL`) to strictly above the phone display (`pt.y <= topDragZoneHeight + topChromeStripHeight`), eliminating accidental hover triggers while pulling down Android notifications.
+  - Reserved the top header strip height consistently in `applyOptimalFrame` so toggling **Pin Top Bar** (`⌥⌘P`) keeps the window rock-steady with zero vertical jump.
+- **Automated Test Coverage**: Expanded unit test suite to 39 tests including width-tier regression coverage (`MirrorTopBarLayoutTier`) and full 8-language localization parity for the new **More Actions** overflow menu.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added

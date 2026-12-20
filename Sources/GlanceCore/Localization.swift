@@ -156,6 +156,7 @@ public enum L10n {
         "Unpin Top Bar (Auto-Hide) (⌥⌘P)",
         "Pin Top Bar & FPS Always Visible (⌥⌘P)",
         "Float Window Above Other Apps",
+        "More Actions",
         "Stream, Audio & Frame Settings",
         "Back (Right-Click / Esc)",
         "Home",

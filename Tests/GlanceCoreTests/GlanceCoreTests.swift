@@ -936,4 +936,26 @@ struct GlanceCoreTests {
         let matched2 = sm2.processSnapshot([wifiPhone, samePhoneUSB])  // later plugs cable back in -> auto-switches to USB-C!
         #expect(matched2?.serial == "RFCX1234567")
     }
+
+    @Test("MirrorTopBarLayoutTier adapts cleanly to Small/Medium/Large widths without horizontal overflow")
+    func mirrorTopBarLayoutTierPreventsOverflowOnSmallSizes() {
+        // S (~220–285 pt) and narrow M (< 330 pt) use compact tier whose controls fit well inside 220 pt
+        for width in [CGFloat(220), 250, 290, 329] {
+            let tier = MirrorTopBarLayoutTier.forAvailableWidth(width)
+            #expect(tier == .compact)
+            #expect(tier.minimumControlWidth <= width)
+        }
+        // Medium / L (330..<430 pt) use medium tier
+        for width in [CGFloat(330), 360, 429] {
+            let tier = MirrorTopBarLayoutTier.forAvailableWidth(width)
+            #expect(tier == .medium)
+            #expect(tier.minimumControlWidth <= width)
+        }
+        // XL / 2XL / 3XL / Landscape (>= 430 pt) use full tier
+        for width in [CGFloat(430), 480, 900] {
+            let tier = MirrorTopBarLayoutTier.forAvailableWidth(width)
+            #expect(tier == .full)
+            #expect(tier.minimumControlWidth <= width)
+        }
+    }
 }
